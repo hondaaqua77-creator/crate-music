@@ -69,6 +69,13 @@ def submit():
     call('PATCH',f"/reviewSubmissions/{sub['id']}",{'data':{'type':'reviewSubmissions','id':sub['id'],'attributes':{'submitted':True}}})
     print('submitted',VERSION,'submission',sub['id'])
 
+def promo():
+    # プロモーションテキストは公開中の版でも審査なしで変更できる
+    v=version(); assert v, 'version missing'; m=json.load(open(META/'meta.json'))
+    loc=next((l for l in call('GET',f"/appStoreVersions/{v['id']}/appStoreVersionLocalizations")['data'] if l['attributes']['locale']=='ja'),None); assert loc
+    call('PATCH',f"/appStoreVersionLocalizations/{loc['id']}",{'data':{'type':'appStoreVersionLocalizations','id':loc['id'],'attributes':{'promotionalText':m['promotionalText']}}})
+    print('promo set on',VERSION)
+
 def release():
     v=version(); assert v, 'version missing'; st=v['attributes'].get('appStoreState')
     assert st=='PENDING_DEVELOPER_RELEASE', f'{VERSION} is {st}, not waiting for release'
@@ -86,4 +93,4 @@ def cancel():
         print('canceled submission',sub['id'],sub['attributes'].get('state'))
 
 if __name__=='__main__':
-    {'meta':meta,'attach':attach,'submit':submit,'cancel':cancel,'release':release}[sys.argv[1]]()
+    {'meta':meta,'attach':attach,'submit':submit,'cancel':cancel,'release':release,'promo':promo}[sys.argv[1]]()

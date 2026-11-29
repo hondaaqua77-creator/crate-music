@@ -6,7 +6,7 @@ on:
       step:
         description: 'meta = バージョン作成＋掲載情報 / attach = ビルド添付 / submit = 審査提出 / cancel = 提出取り下げ / shots = スクリーンショット / release = 審査通過版を公開'
         type: choice
-        options: [meta, attach, submit, cancel, shots, release]
+        options: [meta, attach, submit, cancel, shots, release, promo]
       version:
         description: 'バージョン（例 1.0.2）'
         required: true
