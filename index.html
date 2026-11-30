@@ -778,7 +778,7 @@ button.badge.key:hover{background:var(--accent);color:var(--on-accent)}
 .sv-nt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--sel)}
 .sv-tools .btn.sm.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .sv-selt{font-size:12.5px;white-space:nowrap;margin-right:2px}.sv-hint2{font-size:12px;white-space:nowrap}.sv-dot{width:14px;height:14px;border-radius:50%;display:inline-block}
-.pdfsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.shotg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.shotg>div{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--surf2,rgba(127,127,127,.08))}.shotg svg{flex:none;width:40px;height:40px;color:var(--accent)}.shotg b{display:block;font-size:13.5px;line-height:1.35}.shotg span{display:block;font-size:12px;color:var(--muted);line-height:1.45;margin-top:2px}@media(max-width:520px){.shotg{grid-template-columns:1fr}}.prog-act{margin-left:10px;border:0;border-radius:999px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:700;background:#fff;color:#111;cursor:pointer}.pdfsum div{background:var(--side);border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:center}.pdfsum b{font-size:18px}.pdfsum span{font-size:11.5px;color:var(--muted)}
+.pdfsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.shotg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.shotg>div{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--surf2,rgba(127,127,127,.08))}.shotg svg{flex:none;width:40px;height:40px;color:var(--accent)}.shotg b{display:block;font-size:13.5px;line-height:1.35}.shotg span{display:block;font-size:12px;color:var(--muted);line-height:1.45;margin-top:2px}@media(max-width:520px){.shotg{grid-template-columns:1fr}}.prog-act{pointer-events:auto;margin-left:10px;border:0;border-radius:999px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:700;background:var(--accent);color:#fff;height:36px;border-radius:7px;font-weight:800;cursor:pointer}.pdfsum div{background:var(--side);border-radius:10px;padding:10px;display:flex;flex-direction:column;align-items:center}.pdfsum b{font-size:18px}.pdfsum span{font-size:11.5px;color:var(--muted)}
 .sv-ink{width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:var(--ink);box-shadow:0 0 0 1px var(--line2);cursor:pointer;padding:0;flex:none}
 .sv-ink.on{box-shadow:0 0 0 2px var(--ink2,#14161B)}
 .sv-sz{width:30px;height:30px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);display:grid;place-items:center;cursor:pointer;padding:0}.sv-sz i{width:var(--d);height:var(--d);border-radius:50%;background:currentColor;display:block}
@@ -1974,7 +1974,7 @@ function shotGuide(from){try{localStorage.setItem('crate.shotGuide','1')}catch(_
    <p class="muted" style="margin:0;font-size:12.5px">PDFの楽譜があれば、写真よりPDFのほうが正確に読み取れます。</p>
    <div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">${from==='first'?'あとで':'閉じる'}</button><button class="btn primary" data-act="shotPick">${IC.plus}楽譜を撮る・選ぶ</button></span></div>`)}
 /* ボタン付きのお知らせ（6秒） */
-function actToast(msg,label,act){progress(msg);const el=$('#prog');if(el){const b=document.createElement('button');b.className='prog-act';b.dataset.act=act;b.textContent=label;el.appendChild(b);placeProg()}clearTimeout(toastT);toastT=setTimeout(()=>progress(null),6000)}
+function actToast(msg,label,act){progress(msg);const el=$('#prog');if(el){const b=document.createElement('button');el.classList.add('has-undo');b.className='prog-act';b.dataset.act=act;b.textContent=label;el.appendChild(b);placeProg()}clearTimeout(toastT);toastT=setTimeout(()=>progress(null),6000)}
 /* 合わせて再生する曲を選ぶ（楽譜単独で取り込んだもの用） */
 function songPickSheet(scoreId){const t=S.tracks.get(scoreId);if(!t)return;const list=all().filter(x=>!x.sample);if(!list.length){toast('先に曲を取り込んでください');return}
   const cur=t.score&&t.score.song;
@@ -2432,7 +2432,7 @@ async function transposeAllPrinted(t){if(tpBusy||!SV.doc)return;tpBusy=true;cons
       a.unshift(...whs);a.push(...nts);
       for(const it of nts){const steps=stepsForK(okKey(tp,it),tp.semi),r=(((e.rot[o]||0)%360)+360)%360,dy=-steps*it.sp/2,v=r===90?[dy,0]:r===180?[0,-dy]:r===270?[-dy,0]:[0,dy];it.x=+(it.x+v[0]).toFixed(1);it.y=+(it.y+v[1]).toFixed(1);if(it.ps!=null)it.ps-=steps}
       if(needN)e.prDone.push(o);total+=nts.length}
-    respell(t);SV.sel=null;saveTrack(t);saveEdSoon();await gotoPage(back);progress(null);const kq=origK(tp),nk=kq&&keyInfo(tk(kq,tp.semi));const sg=tp.semi?`${tp.semi>0?'+':'−'}${Math.abs(tp.semi)}`:'異名同音で';undoToast(total?`${total}音を${sg}移調${nk&&ksN?`・${nk.ja}（${nk.sigTxt}）`:''}`:`${sg}移調しました`)}
+    respell(t);SV.sel=null;saveTrack(t);saveEdSoon();await gotoPage(back);progress(null);const kq=origK(tp),nk=kq&&keyInfo(tk(kq,tp.semi));const sg=tp.semi?`${tp.semi>0?'+':'−'}${Math.abs(tp.semi)}`:'異名同音で';undoToast(total?`${total}音を${sg}移調${nk&&ksN?`・${nk.ja}（${nk.sigTxt}）`:''}`:`${sg}移調しました`);sendNudge()}
   catch(err){progress(null);toast('移調の途中で問題が起きました')}finally{tpBusy=false}}
 function syncTpFromSong(t){const tp=tpOf(t),sid=scoreSongId(t),s=sid&&S.tracks.get(sid);if(!tp.link||!s)return;const k=Math.round(s.key||0);if(k!==tp.semi)setTpSemi(t,k,{fromSong:true})}
 /* そのキーの音階を、調に合った書き方（ミ♭・ファ♯など）で */
@@ -3542,7 +3542,7 @@ document.addEventListener('click',e=>{
     if(act==='pgDel'){const i=+a.dataset.i;pgChange(e=>{if(e.order.length>1)e.order.splice(i,1)});toast('ページを外しました（「外したページ」から戻せます）');return}
     if(act==='pgBack'){const o=+a.dataset.o;pgChange(e=>{let i=e.order.findIndex(x=>x>o);if(i<0)i=e.order.length;e.order.splice(i,0,o)});return}
     if(act==='pgReset'){pgChange(e=>{e.order=Array.from({length:SV.doc.numPages},(_,i)=>i+1)});return}
-    if(act==='svExport'){adMaybeLoad();exportScore();return}
+    if(act==='svExport'){adMaybeLoad();exportScore();return}if(act==='svExportN'){progress(null);track('send_nudge_tap',{});adMaybeLoad();exportScore();return}
     if(act==='svEditReset'){sheet(`<h2>編集をすべて取り消しますか？</h2><p style="margin:0;color:var(--muted)">書き込み・白塗り・回転・トリミング・ページの並べ替えをすべて消して、取り込んだときの楽譜に戻します。</p><div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">キャンセル</button><button class="btn danger" data-act="svEditResetGo">すべて取り消す</button></span></div>`);return}
     if(act==='svEditResetGo'){const t=curT();closeSheet();if(t){pushUndo(snapEd());delete t.score.edit;t.score.view={};saveTrack(t);SV.thumbs.clear();gotoPage(1);renderTools();toast('取り込んだときの楽譜に戻しました')}return}
     if(act==='scorePage'){SV.lastUser=Date.now();gotoPage(SV.page+(+a.dataset.d));return}
@@ -3656,6 +3656,8 @@ document.addEventListener('keydown',e=>{const tag=(document.activeElement||{}).t
 
 let toastT;function toast(msg){progress(msg);clearTimeout(toastT);toastT=setTimeout(()=>progress(null),3600)}
 /* 取り消しボタン付きのお知らせ */
+/* 移調できたら、そのまま「PDFで送る」へ。計測では移調した人の3割しか書き出しまで進んでいなかったため */
+function sendNudge(){const el=$('#prog');if(!el||el.querySelector('.prog-act'))return;el.classList.add('has-undo');const b=document.createElement('button');b.className='prog-act';b.dataset.act='svExportN';b.textContent='PDFで送る';el.appendChild(b);placeProg();clearTimeout(toastT);toastT=setTimeout(()=>progress(null),9000);track('send_nudge',{})}
 function undoToast(msg){progress(msg);const el=$('#prog');if(el){el.classList.add('has-undo');const b=document.createElement('button');b.className='prog-undo';b.dataset.act='svUndo';b.textContent='元に戻す';el.appendChild(b);placeProg()}clearTimeout(toastT);toastT=setTimeout(()=>progress(null),6000)}
 function progress(msg){let el=$('#prog');if(!msg){el&&el.remove();return}if(!el){el=document.createElement('div');el.id='prog';el.className='progress';el.setAttribute('role','status');document.body.appendChild(el)}el.className='progress';el.textContent=msg;placeProg()}
 /* 楽譜を開いているときは、楽譜の表示エリアの下端に出す（タイトルや1段目を隠さない） */
