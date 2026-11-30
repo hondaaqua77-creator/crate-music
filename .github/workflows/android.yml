@@ -81,6 +81,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: art
@@ -94,17 +95,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            APK=$(find art -path '*apk/release/*.apk' | head -1); [ -z "$APK" ] && APK=$(find art -path '*apk/debug/*.apk' | head -1); echo "APK=$APK"
-            adb install -r "$APK"
-            adb logcat -c
-            adb shell monkey -p com.hondaatsushi.crate -c android.intent.category.LAUNCHER 1
-            sleep 25
-            adb logcat -d > logcat.txt || true
-            adb exec-out screencap -p > smoke.png || true
-            echo "plugins: $(grep -c 'Registering plugin' logcat.txt || true)"; grep -E 'Registering plugin' logcat.txt | head -20 || true
-            if grep -E 'FATAL EXCEPTION|AndroidRuntime: Process: com.hondaatsushi.crate' logcat.txt; then echo '::error::crash'; grep -A30 'FATAL EXCEPTION' logcat.txt | head -60; exit 1; fi
-            adb shell pidof com.hondaatsushi.crate || { echo '::error::app not running'; exit 1; }
+          script: bash app/scripts/android-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
