@@ -184,7 +184,7 @@ input[type=range]:hover{background:linear-gradient(to right,var(--accent) var(--
 .toggles button{border:1px solid var(--line2);background:var(--surf);border-radius:999px;padding:5px 13px;font-size:13px;color:var(--ink2)}
 .toggles button:hover{background:var(--hover)}
 .toggles button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
-.sheet .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:16px}
+.wcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 6px}.wcta .btn{min-height:48px;justify-content:center;font-size:15px}@media(max-width:420px){.wcta{grid-template-columns:1fr}}.scban{border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surf));border-radius:14px;padding:14px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.scban b{display:block;font-size:15px;color:var(--ink)}.scban span.sub{font-size:12.5px;color:var(--ink2)}.sheet .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:16px}
 .plchk{display:flex;flex-direction:column;gap:6px}
 .plchk label{display:flex;gap:10px;align-items:center;font-size:14px}
 .plchk input{accent-color:var(--accent);width:16px;height:16px}
@@ -1468,7 +1468,7 @@ function toolbarHTML(o){return`<div class="toolbar">${o.search?`<input type="sea
 
 let current=[];
 function renderView(){if(S.view==='dupes')S.view='all';const v=S.view;let h='';S.hmenu=null;const hasSample=all().some(t=>t.sample);
-  const banner=protBannerHTML()+(hasSample?`<div class="banner"><span>いまは動作確認用のサンプル曲を表示しています。自分の曲を取り込むと自動で消えます。</span><span class="actions"><button class="btn primary" data-act="import">曲を取り込む</button><button class="btn" data-act="clearSamples">サンプルを消す</button></span></div>`:'');
+  const banner=protBannerHTML()+(scoreTracks().length?'':`<div class="scban"><div><b>楽譜を移調する</b><span class="sub">写真を撮るだけで、好きなキーや楽器用の楽譜になります</span></div><span class="actions"><button class="btn primary" data-act="scoreAdd">${IC.plus}楽譜を撮る・選ぶ</button><button class="btn" data-act="homeSample">サンプルで試す</button></span></div>`)+(hasSample?`<div class="banner"><span>いまは動作確認用のサンプル曲を表示しています。自分の曲を取り込むと自動で消えます。</span><span class="actions"><button class="btn primary" data-act="import">曲を取り込む</button><button class="btn" data-act="clearSamples">サンプルを消す</button></span></div>`:'');
   if(v==='all'||v.startsWith('artist|')||v.startsWith('album|')){
     let list=all(),title='すべての曲';
     if(v.startsWith('artist|')){const a=v.slice(7);list=list.filter(t=>(t.artist||'不明')===a);title=a}
@@ -3310,13 +3310,14 @@ function modeText(){return S.cloudState==='on'?{t:'PC・スマホで同期中',d
 function welcomeSheet(){const m=modeText();
   sheet(`<div class="welcome"><div class="brand big"><i>${IC.disc}</i><div>CRAT<b>E</b><small>楽譜をかんたん移調</small></div></div>
    <p class="lead">印刷した楽譜を写真に撮るだけで、歌いやすいキーに移調。音符をタップして再生したり、PDFで保存してLINEで送れます。</p>
+   <div class="wcta"><button class="btn primary" data-act="welcomeScore">${IC.plus}楽譜を撮る・選ぶ</button><button class="btn" data-act="welcomeSample">サンプル楽譜で試す</button></div>
    <ol class="steps">
     <li><b>楽譜を読み込む</b><span>「楽譜を追加」から写真を撮るか、PDF・画像を選びます。読み取りミスは音符をタップして直せます。</span></li>
     <li><b>移調する</b><span>画面上の ♯ ♭ ボタンを押すだけ。音符も調号も自動で書き換わります。</span></li>
     <li><b>再生して、送る</b><span>再生ボタンで確認。「PDF保存」からそのままLINEやメールで送れます。音源と一緒に管理もできます。</span></li>
    </ol>
    <div class="note">${IC.lock}<div><b>あなたの楽譜と曲は、あなたにしか見えません。</b><br>読み込んだ楽譜・曲ファイル・整理内容はこの端末の中だけに保存され、インターネット上のどこにも送信されません。<br><span class="muted">保存の状態：${esc(m.t)}</span></div></div>
-   <div class="foot"><span></span><span class="actions"><button class="btn" data-act="welcomeSample">サンプル楽譜で試す</button><button class="btn primary" data-act="welcomeScore">${IC.plus}楽譜を追加する</button></span></div></div>`);
+   <div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">あとで</button><button class="btn primary" data-act="welcomeScore">${IC.plus}楽譜を撮る・選ぶ</button></span></div></div>`);
   try{localStorage.setItem('crate.welcomed','1')}catch(_){}}
 /* ---------- 曲の保護（ブラウザによる自動削除を防ぐ） ---------- */
 let installEvt=null;
@@ -3474,7 +3475,7 @@ document.addEventListener('click',e=>{
     if(act==='keyStep'){const t=S.tracks.get(id||S.queue[S.qi]);if(t)setKeyFor(t.id,(t.key||0)+(+a.dataset.d));else changeKey(+a.dataset.d);return}
     if(act==='keySet'){setKeyFor(id||S.queue[S.qi],+a.dataset.k);return}
     if(act==='keyOpen'){keySheet(id);return}
-    if(act==='scoreAdd'){scoreAdd();return}if(act==='shotPick'){closeSheet();scorePick();return}if(act==='shotGuideM'){shotGuide('menu');return}
+    if(act==='scoreAdd'){scoreAdd();return}if(act==='homeSample'){track('sample_open',{from:'home'});scoreSampleLoad();return}if(act==='shotPick'){closeSheet();scorePick();return}if(act==='shotGuideM'){shotGuide('menu');return}
     if(act==='scoreSample'){scoreSampleLoad();return}
     if(act==='scorePick'){closeSheet();pickScore(id);return}
     if(act==='songPick'){songPickSheet(id||SV.id);return}
@@ -3622,7 +3623,7 @@ document.addEventListener('click',e=>{
       case'clearSamples':removeSamples();break;
       case'settings':settingsSheet();break;case'design':designSheet();break;case'themePick':applyTheme(a.dataset.t);designSheet();try{if(!$('#scoreView').hidden)drawAnnLayer()}catch(_){}break;case'help':welcomeSheet();break;
       case'welcomeImport':closeSheet();$('#fileIn').click();break;
-      case'welcomeSample':closeSheet();scoreSampleLoad();break;
+      case'welcomeSample':closeSheet();track('sample_open',{from:'welcome'});scoreSampleLoad();break;
       case'welcomeScore':closeSheet();scoreAdd();break;
     }return}
   const one=e.target.closest('[data-play-one]');if(one){startQueue([S.tracks.get(one.dataset.playOne)].filter(Boolean),null,false);return}
