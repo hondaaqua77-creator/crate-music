@@ -1419,7 +1419,7 @@ function renderSide(){const{lib,cats,none,pls}=navItems();const cur=S.view.split
    <div class="shelf"><h3>ライブラリ</h3><div class="nav">${lib.map(btn).join('')}</div></div>
    <div class="shelf"><h3><button class="hlink" data-view="cats">カテゴリ</button><span><button data-act="newCat" title="新しいカテゴリ">＋新規</button></span></h3><div class="nav" data-sortable="cats">${cats.map(btn).join('')||'<span class="none">曲をジャンル・用途ごとに分けられます</span>'}</div>${none?`<div class="nav">${btn(none)}</div>`:''}</div>
    <div class="shelf"><h3><button class="hlink" data-view="pls">プレイリスト</button><span><button data-act="newPl" title="新しいプレイリスト">＋新規</button><button data-act="newSmart" title="条件で自動作成">＋自動</button></span></h3><div class="nav" data-sortable="pls">${pls.map(btn).join('')||'<span class="none">まだありません</span>'}</div></div>
-   <div class="sync"><div>${cs}</div><div class="sidelinks"><button data-act="design">${IC.pen}デザイン・壁紙</button><button data-act="settings">${IC.gear}設定・バックアップ</button><button data-act="help">${IC.help}使い方</button></div>${S.upNote?`<div>${esc(S.upNote)}</div>`:''}<div class="mono">${songN()}曲 / ${fmtLong(all().reduce((a,t)=>a+(isFinite(t.duration)?t.duration:0),0))}</div></div>`;
+   <div class="sync"><div>${cs}</div><div class="sidelinks"><button data-act="design">${IC.pen}デザイン・壁紙</button><button data-act="settings">${IC.gear}設定・バックアップ</button><button data-act="help">${IC.help}使い方</button>${isNative()?`<button data-act="rateApp">${IC.star}アプリを評価する</button>`:''}</div>${S.upNote?`<div>${esc(S.upNote)}</div>`:''}<div class="mono">${songN()}曲 / ${fmtLong(all().reduce((a,t)=>a+(isFinite(t.duration)?t.duration:0),0))}</div></div>`;
   const tabs=activeTabs(),tab=currentTab(tabs);
   $('#mobnav').innerHTML=`<button class="tabhome" data-view="all" aria-current="${S.view==='all'}" aria-label="すべての曲（ホーム）">${IC.home}<span>すべて</span></button>`+tabs.map(k=>`<button data-view="${esc(k)}" aria-current="${tab===k}">${esc(tabLabel(k))}</button>`).join('')+`<button class="tabadd" data-act="editTabs" aria-label="タブを追加・編集" title="タブを追加・編集">${IC.plus}</button>`;
   $('#mobnav').classList.toggle('many',tabs.length>4);
@@ -3142,6 +3142,10 @@ function proUpsellMaybe(){if(Pro.on||!isNative())return;track('upsell_shown');
    <ul style="margin:0 0 12px;padding-left:1.2em;line-height:1.9"><li>バナーと全画面の広告が出なくなる</li><li>書き出したPDFに「CRATEで移調」の表記が入らなくなる</li><li>買い切り${Pro.price?'（'+esc(Pro.price)+'）':''}。月額料金はかかりません</li></ul>
    <p class="muted" id="proMsg" style="margin:0 0 6px"></p>
    <div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">あとで</button><button class="btn primary" data-act="proBuy">広告なし版にする</button></span></div>`),900)}
+/* ストアのレビュー画面を開く。アプリ内の表示はOSが回数を絞るので、いつでも書ける入り口を別に置く */
+function rateApp(from){track('rate_tap',{from:from||''});const and=window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()==='android';
+  const u=and?'https://play.google.com/store/apps/details?id=com.hondaatsushi.crate&showAllReviews=true':'https://apps.apple.com/app/id6830933661?action=write-review';
+  if(isNative())location.href=u;else window.open(u,'_blank','noopener')}
 async function askReview(){if(!isNative())return;track('review_asked');const R=natPlugin('InAppReview');if(!R)return;await new Promise(r=>setTimeout(r,1500));try{await R.requestReview()}catch(e){console.warn('review',e)}}
 
 /* ===== 紹介したくなる仕組み ===== */
@@ -3190,7 +3194,7 @@ function referMaybe(id){if(!isNative())return;track('refer_shown');
    初めての書き出しでは全画面広告を出さない。案内を出した回も広告は出さない */
 function afterExport(id){if(!isNative())return;let n=0;try{n=+(localStorage.getItem('crate.exportN')||0)+1;localStorage.setItem('crate.exportN',String(n))}catch(_){}
   track('export_done',{nth:n});
-  if(n===2||n===8||n===25){askReview();return}
+  if(n===1||n===5||n===20){askReview();return}
   if((n===4||n===12||n===30)&&id){referMaybe(id);return}
   if((n===3||n===15||n===40)&&!Pro.on){proUpsellMaybe();return}
   if(n>1)adAfterExport()}
@@ -3277,7 +3281,7 @@ function parsePageSel(v,n){v=String(v||'').normalize('NFKC').replace(/すべて|
 /* メニューは「表示」「楽譜」「やり直し」「ヘルプ」「削除」の順。上のボタンと同じ機能（編集・移調）は置かない */
 function scoreMenu(btn,id){const t=curT();openActMenu(btn,[['scoreFitW','横幅に合わせる',IC.fitw],['scoreFitP','ページ全体を表示',IC.fitp],['scoreResetView','このページの表示位置をリセット',IC.undo],'-',
   ['svExport','PDFで保存・送る',IC.dl],...(t&&t.scoreOnly?[['scoreRename','楽譜の名前を変更',IC.pen],...(t.score&&t.score.song?[['songPick','一緒に再生する曲を変更',IC.note]]:[])]:[]),['scoreReplace','楽譜PDFを差し替える',IC.score],['svPages','ページの並べ替え・回転・削除',IC.pages],'-',
-  ['scoreTurnClear','ページめくり位置をすべて解除',IC.flag],...(t&&hasEdits(t)?[['svEditReset','書き込みをすべて取り消す',IC.undo]]:[]),'-',['shotGuideM','写真の撮り方のコツ',IC.score],['scoreHelp','使い方を見る',IC.help],'-',['scoreDelete','楽譜を削除',IC.trash,'danger']])}
+  ['scoreTurnClear','ページめくり位置をすべて解除',IC.flag],...(t&&hasEdits(t)?[['svEditReset','書き込みをすべて取り消す',IC.undo]]:[]),'-',['shotGuideM','写真の撮り方のコツ',IC.score],...(isNative()?[['rateApp','アプリを評価する',IC.star]]:[]),['scoreHelp','使い方を見る',IC.help],'-',['scoreDelete','楽譜を削除',IC.trash,'danger']])}
 function smartSheet(){const tagsUsed=[...new Set(all().flatMap(t=>t.tags||[]))],genres=[...new Set(all().map(t=>t.genre).filter(Boolean))],artists=[...new Set(all().map(t=>t.artist).filter(Boolean))];
   const opt=(l,ph)=>`<option value="">${ph}</option>`+l.sort((a,b)=>a.localeCompare(b,'ja')).map(x=>`<option>${esc(x)}</option>`).join('');
   sheet(`<h2>条件で自動プレイリスト</h2><p style="margin:0;color:var(--muted);font-size:13px">条件に合う曲が自動で集まります。曲の評価やタグを変えると中身も変わります。</p>
@@ -3475,7 +3479,7 @@ document.addEventListener('click',e=>{
     if(act==='keyStep'){const t=S.tracks.get(id||S.queue[S.qi]);if(t)setKeyFor(t.id,(t.key||0)+(+a.dataset.d));else changeKey(+a.dataset.d);return}
     if(act==='keySet'){setKeyFor(id||S.queue[S.qi],+a.dataset.k);return}
     if(act==='keyOpen'){keySheet(id);return}
-    if(act==='scoreAdd'){scoreAdd();return}if(act==='homeSample'){track('sample_open',{from:'home'});scoreSampleLoad();return}if(act==='shotPick'){closeSheet();scorePick();return}if(act==='shotGuideM'){shotGuide('menu');return}
+    if(act==='scoreAdd'){scoreAdd();return}if(act==='homeSample'){track('sample_open',{from:'home'});scoreSampleLoad();return}if(act==='shotPick'){closeSheet();scorePick();return}if(act==='shotGuideM'){shotGuide('menu');return}if(act==='rateApp'){rateApp(a.closest('.side')?'side':'menu');return}
     if(act==='scoreSample'){scoreSampleLoad();return}
     if(act==='scorePick'){closeSheet();pickScore(id);return}
     if(act==='songPick'){songPickSheet(id||SV.id);return}
