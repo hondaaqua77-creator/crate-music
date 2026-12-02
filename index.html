@@ -1727,11 +1727,38 @@ function renderKeySheet(){const L=$('#layer2'),t=S.tracks.get(S.keyTarget);if(!t
    <div class="ks-head"><div class="art" ${artStyle(t)}>${t.art?'':ini(t)}</div><div class="t"><h2>コントロール</h2><span>${esc(t.title)}${playing?'':'（再生していない曲）'}</span></div><button class="cbtn" data-act="keyClose" aria-label="閉じる">${IC.x}</button></div>
    ${ctlHTML(t,'full')}${modTimelineHTML(t,true)}
    <div class="ks-row"><label for="ksOrig">原曲のキー<small>わかる場合に選ぶと、移調後のキー名を表示します</small></label><select id="ksOrig">${opts}</select></div>
-   <div class="foot"><span class="actions"><button class="btn" data-act="ctlResetAll" data-id="${t.id}"${k||t.speed?'':' disabled'}>${IC.undo}速度・音程をリセット</button><button class="btn" data-act="modClear" data-id="${t.id}"${(t.mods||[]).length?'':' disabled'}>${IC.trash}転調をすべて消す</button></span><span class="actions"><button class="btn primary" data-act="keyClose">完了</button></span></div>
+   <div class="foot"><span class="actions"><button class="btn" data-act="ctlResetAll" data-id="${t.id}"${k||t.speed?'':' disabled'}>${IC.undo}速度・音程をリセット</button><button class="btn" data-act="modClear" data-id="${t.id}"${(t.mods||[]).length?'':' disabled'}>${IC.trash}転調をすべて消す</button><button class="btn" data-act="keyExport" data-id="${t.id}"${k||t.speed&&t.speed!==1||(t.mods||[]).length?'':' disabled'}>${IC.down||IC.plus}この音程で音源を保存</button></span><span class="actions"><button class="btn primary" data-act="keyClose">完了</button></span></div>
    <p class="muted ks-note">縦は音程（♯で半音上げ・♭で半音下げ）、横は速度（速で5%速く・遅で5%遅く）。中央の点をドラッグすると両方を同時に調整できます。数値は直接入力もできます。設定は曲ごとに保存されます。<span class="pconly">PCでは ［ と ］ キーでも変えられます。</span></p></div></div>`;
   bindXY(L);$('#ksOrig').onchange=e=>{t.origKey=e.target.value;if(!t.sample)saveTrack(t);renderKeySheet();renderPlayer()}}
 let hudT;function keyHud(t,k,label){let h=$('#keyHud');if(!h){h=document.createElement('div');h.id='keyHud';h.className='keyhud';h.setAttribute('aria-live','polite');document.body.appendChild(h)}
   const nm=keyName(t,k);h.innerHTML=`<span>${esc(label||'調整')}</span><b>音程 ${pitchTxt(k)}</b><em>速度 ${spdTxt(t.speed||1)}${nm?' ・ '+esc(nm):''}</em>`;h.classList.remove('show');void h.offsetWidth;h.classList.add('show');clearTimeout(hudT);hudT=setTimeout(()=>h.classList.remove('show'),900)}
+/* 移調・速度を変えた音源をファイルに書き出す。再生と同じ SoundTouch を OfflineAudioContext で回し、途中の転調も同じ時刻で反映する */
+async function renderKeyed(t){const spd=t.speed||1,key=t.key||0,mods=t.mods||[];
+  const src=t.sample?sampleBlob(t.id):(t.local?await tx('blobs','readonly',s=>s.get(t.id)):null);if(!src)throw new Error('nofile');
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!OAC)throw new Error('unsupported');
+  const buf=await new OAC(2,1,44100).decodeAudioData(await src.arrayBuffer());const sr=buf.sampleRate;
+  if(buf.duration>15*60)throw new Error('toolong');
+  const tape=spd!==1&&!mods.length&&Math.abs(key-12*Math.log2(spd))<0.06;
+  const len=Math.ceil(buf.duration/spd*sr+sr*0.3),off=new OAC(2,len,sr);
+  const bs=off.createBufferSource();bs.buffer=buf;bs.playbackRate.value=spd;
+  if(tape)bs.connect(off.destination);
+  else{if(!off.audioWorklet)throw new Error('unsupported');await off.audioWorklet.addModule('vendor/soundtouch-processor.js');
+    const st=new AudioWorkletNode(off,'soundtouch-processor',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{sampleBufferType:'circular'}});
+    const pr=st.parameters.get('pitchSemitones'),rr=st.parameters.get('playbackRate');pr.setValueAtTime(key+segD(t,0),0);if(rr)rr.setValueAtTime(spd,0);
+    for(const m of mods)if(m.t>0.05)pr.setValueAtTime(key+m.d,m.t/spd);bs.connect(st);st.connect(off.destination)}
+  bs.start(0);return wavBlob(await off.startRendering())}
+function wavBlob(ab){const ch=Math.min(2,ab.numberOfChannels),n=ab.length,sr=ab.sampleRate,dv=new DataView(new ArrayBuffer(44+n*ch*2));
+  const w=(o,str)=>{for(let i=0;i<str.length;i++)dv.setUint8(o+i,str.charCodeAt(i))};w(0,'RIFF');dv.setUint32(4,36+n*ch*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,ch,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*ch*2,true);dv.setUint16(32,ch*2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*ch*2,true);
+  const L=ab.getChannelData(0),Rr=ch>1?ab.getChannelData(1):L;let o=44;for(let i=0;i<n;i++){for(const c of ch>1?[L,Rr]:[L]){const v=Math.max(-1,Math.min(1,c[i]));dv.setInt16(o,v<0?v*0x8000:v*0x7fff,true);o+=2}}
+  return new Blob([dv],{type:'audio/wav'})}
+async function exportKeyed(id){const t=S.tracks.get(id);if(!t)return;
+  if(!(t.key||0)&&!(t.mods||[]).length&&(t.speed||1)===1){toast('音程か速度を変えると、その音源を保存できます');return}
+  progress('移調した音源を作成中…（曲の長さによって数十秒かかります）');
+  try{const blob=await renderKeyed(t);const tag=[(t.key||0)?'音程'+pitchTxt(t.key||0):'',(t.speed||1)!==1?'速度'+spdTxt(t.speed):'',(t.mods||[]).length?'転調あり':''].filter(Boolean).join('・');
+    const name=`${String(t.title||'曲').replace(/[\\/:*?"<>|\n\r]+/g,' ').trim()}（${tag}）.wav`;progress(null);track('audio_export',{semi:t.key||0,spd:t.speed||1,mods:(t.mods||[]).length,mb:Math.round(blob.size/1e6)});
+    if(isNative()){await nativeShareFile(blob,name,{title:name});afterExport(null)}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('音源を保存しました')}}
+  catch(e){progress(null);const m=String(e&&e.message||e);toast(m==='nofile'?'この曲のファイルがこの端末にないため保存できません':m==='toolong'?'15分を超える曲は保存できません':m==='unsupported'?'この端末では音源の保存に対応していません':'音源を保存できませんでした。もう一度お試しください');console.warn('audio export',e)}}
 function setKeyFor(id,k){setCtl(id,{key:k},{label:'音程'})}
 async function ensureKeyGraph(){if(KEY.st)return true;if(KEY.failed)return false;if(KEY.ready)return KEY.ready;
   KEY.ready=(async()=>{try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!window.AudioWorkletNode)throw new Error('unsupported');
@@ -3573,7 +3600,7 @@ document.addEventListener('click',e=>{
     if(act==='modSeek'){const t=S.tracks.get(id),m=t&&t.mods[+a.dataset.i];if(m&&S.queue[S.qi]===id){audio.currentTime=Math.max(0,m.t-2);toast(`${fmt(m.t)}の少し前から再生します`)}return}
     if(act==='modAdj'){const t=S.tracks.get(id),m=t&&t.mods[+a.dataset.i];if(m){t.mods=t.mods.map(x=>({...x}));t.mods[+a.dataset.i].d+=+a.dataset.d;normMods(t);afterKeyEdit(t,`${fmt(m.t)}から転調`)}return}
     if(act==='modDel'){const t=S.tracks.get(id);if(t){t.mods=t.mods.filter((_,i)=>i!==+a.dataset.i);normMods(t);afterKeyEdit(t,'転調を削除')}return}
-    if(act==='modClear'){const t=S.tracks.get(id);if(t){t.mods=[];afterKeyEdit(t,'転調をすべて消去')}return}
+    if(act==='keyExport'){exportKeyed(id);return}if(act==='modClear'){const t=S.tracks.get(id);if(t){t.mods=[];afterKeyEdit(t,'転調をすべて消去')}return}
     if(act==='tlSeek'){const t=S.tracks.get(id);if(t&&S.queue[S.qi]===id&&t.duration){const r=a.getBoundingClientRect();audio.currentTime=Math.max(0,Math.min(t.duration-0.2,(e.clientX-r.left)/r.width*t.duration))}return}
     if(act==='keyClose'){if(a.classList.contains('veil')&&e.target!==a)return;$('#layer2').innerHTML='';return}
     if(act==='stopMenu'){e.stopPropagation();openStopMenu(a);return}
