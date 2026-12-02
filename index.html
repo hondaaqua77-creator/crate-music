@@ -2,7 +2,7 @@
 <html lang="ja">
 <head><meta name="apple-itunes-app" content="app-id=6830933661">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>CRATE</title>
 <meta name="description" content="写真を撮るだけで、印刷の楽譜を好きなキーに移調。音符も調号も書き直され、PDFでLINEに送れます。無料・登録不要。iPhone/iPadアプリとWeb版。">
 <meta property="og:type" content="website"><meta property="og:site_name" content="CRATE">
@@ -43,7 +43,7 @@ img{max-width:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14.5px;line-height:1.6;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input,select{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:9px 12px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:9px 12px}
 input::placeholder{color:#9AA0AC}
 .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 
@@ -238,7 +238,7 @@ body.is-dragging,body.is-dragging *{cursor:grabbing!important;-webkit-user-selec
 .pick input{accent-color:var(--primary);width:16px;height:16px;margin:0}
 .pick .none{font-size:13px;color:var(--muted);padding:10px}
 .inline{display:flex;gap:8px}.inline input{flex:1;min-width:0}
-textarea{font:inherit;font-size:14px;line-height:1.6;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;resize:vertical;min-height:90px;width:100%;box-sizing:border-box}
+textarea{font:inherit;font-size:16px;line-height:1.6;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;resize:vertical;min-height:90px;width:100%;box-sizing:border-box}
 .nav button{position:relative}
 .nav .grip{position:absolute;left:-13px;top:50%;transform:translateY(-50%);width:14px;height:26px;opacity:0;background:none!important;box-shadow:none!important}
 .nav button:hover .grip,.nav button.dragging .grip{opacity:1}
@@ -1863,7 +1863,7 @@ function addSheet(tg){if(!tg)return;const name=targetName(tg);const pick=new Set
     $('#pkQ').oninput=e=>{const q=norm(e.target.value);el.querySelectorAll('#pkList label').forEach(l=>l.hidden=!!q&&!l.dataset.q.includes(q))};
     $('#pkAll').onclick=()=>{el.querySelectorAll('#pkList label:not([hidden]) input').forEach(c=>{c.checked=true;pick.add(c.value)});upd()};
     $('#pkOk').onclick=()=>{closeSheet();applyAdd(tg,[...pick])};
-    $('#addNew').onclick=()=>{S.importTarget=tg;closeSheet();$('#fileIn').click()};
+    $('#addNew').onclick=()=>{S.importTarget=tg;closeSheet();const fi=$('#fileIn');fi.addEventListener('cancel',()=>{S.importTarget=null},{once:true});fi.click()};
     setTimeout(()=>$('#pkQ')?.blur(),0)})}
 function renameGroup(key,oldName){const label=key==='album'?'アルバム':'アーティスト';
   nameSheet(`${label}名を変更`,oldName,n=>{if(n===oldName)return;const exists=all().some(t=>t[key]===n);
@@ -3581,7 +3581,7 @@ document.addEventListener('click',e=>{
     if(act==='closeNow'){document.body.classList.remove('np-full');return}
     const p=S.playlists.find(x=>'pl:'+x.id===S.view),c=S.cats.find(x=>'cat:'+x.id===S.view);
     switch(act){
-      case'import':$('#fileIn').click();break;case'importDir':$('#dirIn').click();break;
+      case'import':S.importTarget=null;$('#fileIn').click();break;case'importDir':$('#dirIn').click();break;
       case'close':closeSheet();break;case'edit':editSheet(id);break;
       case'playAll':startQueue(current,null,false);break;case'shufAll':startQueue(current,null,true);break;
       case'newPl':nameSheet('新しいプレイリスト','',n=>{const pl={id:uid(),name:n,ids:[]};S.playlists.push(pl);savePlaylists();S.view='pl:'+pl.id;render()},'例：夜のドライブ、作業用BGM');break;
@@ -3626,7 +3626,7 @@ document.addEventListener('click',e=>{
       case'del':closeSheet();deleteTrack(id);break;
       case'clearSamples':removeSamples();break;
       case'settings':settingsSheet();break;case'design':designSheet();break;case'themePick':applyTheme(a.dataset.t);designSheet();try{if(!$('#scoreView').hidden)drawAnnLayer()}catch(_){}break;case'help':welcomeSheet();break;
-      case'welcomeImport':closeSheet();$('#fileIn').click();break;
+      case'welcomeImport':closeSheet();S.importTarget=null;$('#fileIn').click();break;
       case'welcomeSample':closeSheet();track('sample_open',{from:'welcome'});scoreSampleLoad();break;
       case'welcomeScore':closeSheet();scoreAdd();break;
     }return}
