@@ -36,6 +36,12 @@ def version():
 def meta():
     v=version()
     if not v:
+        # 取り下げた版（未公開・編集可）があれば、新しい番号に付け替えて使う（Appleは編集中の版を1つしか持てない）
+        ed=[x for x in call('GET',f'/apps/{APP_ID}/appStoreVersions?filter[platform]=IOS&limit=10')['data'] if x['attributes'].get('appStoreState') in ('PREPARE_FOR_SUBMISSION','DEVELOPER_REJECTED','REJECTED','METADATA_REJECTED')]
+        if ed:
+            v=ed[0]; old=v['attributes']['versionString']
+            call('PATCH',f"/appStoreVersions/{v['id']}",{'data':{'type':'appStoreVersions','id':v['id'],'attributes':{'versionString':VERSION}}}); print('renamed version',old,'->',VERSION)
+    if not v:
         v=call('POST','/appStoreVersions',{'data':{'type':'appStoreVersions','attributes':{'platform':'IOS','versionString':VERSION,'releaseType':'MANUAL'},
             'relationships':{'app':{'data':{'type':'apps','id':APP_ID}}}}})['data']; print('created version',VERSION)
     m=json.load(open(META/'meta.json')); desc=open(META/'description.txt').read().strip()
