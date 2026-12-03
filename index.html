@@ -2041,6 +2041,7 @@ async function openPdfDoc(buf){const lib=await loadPdfjs();return lib.getDocumen
 function pickScore(id){const t=S.tracks.get(id);if(!t)return;if(t.sample){toast('サンプル曲には楽譜を取り込めません。自分の曲で試してください');return}S.pdfTarget=id;const i=$('#pdfIn');i.value='';i.click()}
 async function importScore(file){return importScoreFiles(file?[file]:[])}
 async function removeScore(id){const t=S.tracks.get(id);if(!t)return;await tx('blobs','readwrite',st=>st.delete('pdf:'+id));if(t.scoreOnly){S.tracks.delete(id);await tx('tracks','readwrite',st=>st.delete(id))}else{delete t.score;saveTrack(t)}closeScore();render();toast('楽譜を削除しました')}
+/* 読み取り精度の検証用（?debug=1 のときだけ） */setTimeout(()=>{try{if(/[?&]debug=1/.test(location.search))window.__SV=SV;window.__dh=()=>detectHeads()}catch(_){}},0);
 const SV={id:null,doc:null,page:1,o:1,z:1,x:0,y:0,pw:0,ph:0,task:null,rz:null,lastUser:0,noFile:false,
   edit:false,tool:'pr',color:{pen:'#14161B',mk:'#FFD60A',tx:'#E5484D',nt:'#14161B'},size:{pen:1,mk:1,tx:1},g:null,C:{x:0,y:0,w:0,h:0},rs:1,op:null,undo:[],redo:[],cropMode:false,cropR:null,cropAll:false,thumbs:new Map(),sel:null,ntType:'q',ntDot:false,staves:{},lastSp:7};
 /* 元の音符に印を付ける（細かい楽譜は自動で拡大） */
@@ -2232,6 +2233,12 @@ async function detectStaves(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${
   const st=[];for(let i=0;i+4<lines.length;){const L=lines.slice(i,i+5),df=[1,2,3,4].map(j=>L[j]-L[j-1]),m=df.reduce((a,b)=>a+b)/4;
     if(m>2&&df.every(v=>Math.abs(v-m)<m*.25)){const K=ink.slice(i,i+5).filter(Boolean),thI=K.length?K.reduce((a,v)=>a+v.th,0)/K.length:ths.slice(i,i+5).reduce((a,b)=>a+b)/5,lum=K.length?Math.round(K.reduce((a,v)=>a+v.lum,0)/K.length):26;
       /* にじんだ灰色の線は、インク量を保ったまま細く濃くして元の見た目に近づける */const blur=lum>40;st.push({top:L[0]/sc,sp:m/sc,th:Math.max(.25,thI/sc*(blur?.7:1)),lum,x0:0,x1:w/sc});i+=5}else i++}
+  /* 最後の段が短い（1〜2小節だけ）ときは線が短いので、見つかった段と同じ間隔の5本線をもう一度探す */
+  if(st.length){const ex=y=>st.some(s=>y>=(s.top-2*s.sp)*sc&&y<=(s.top+6*s.sp)*sc),M=st.map(s=>s.sp).sort((a,b)=>a-b)[st.length>>1]*sc,l2=[];
+    for(let y=0;y<h;y++){if(rows[y]>w*.06&&!ex(y)){let y2=y;while(y2+1<h&&rows[y2+1]>w*.06)y2++;if(y2-y+1<=M*.4)l2.push((y+y2)/2);y=y2}}
+    for(let i=0;i+4<l2.length;){const L=l2.slice(i,i+5),df=[1,2,3,4].map(j=>L[j]-L[j-1]),m=df.reduce((a,b)=>a+b)/4;
+      if(Math.abs(m-M)<M*.15&&df.every(v=>Math.abs(v-m)<m*.2)){const ref=st[0];st.push({top:L[0]/sc,sp:m/sc,th:ref.th,lum:ref.lum,x0:0,x1:w/sc});i+=5}else i++}
+    st.sort((a,b)=>a.top-b.top)}
   return SV.staves[key]=st}
 function snapToStaff(X,Y0,staves){const r=snapDesk(X,toDesk(X,Y0),staves);r.Y=fromDesk(X,r.Y);return r}
 function snapDesk(X,Y,staves){let best=null,bd=1e9;for(const s of staves){const bot=s.top+4*s.sp;if(Y<s.top-6*s.sp||Y>bot+6*s.sp)continue;const dd=Math.abs(Y-(s.top+2*s.sp));if(dd<bd){bd=dd;best=s}}
@@ -2512,11 +2519,11 @@ function labelCC(bin,w,h){const lab=new Int32Array(w*h);let n=0;const st=[];cons
     comps.push({x0,x1,y0,y1,cnt,cx:sx/cnt,cy:sy/cnt})}
   return comps}
 /* 小さな穴（白い玉の中）だけを埋める：連桁と符尾で囲まれた広い白地は埋めない */
-function fillSmallHoles(bin,w,h,maxA,spx){const out=bin.slice(),seen=new Uint8Array(w*h),st=[],reg=[];
+function fillSmallHoles(bin,w,h,maxA,spx,okf){const out=bin.slice(),seen=new Uint8Array(w*h),st=[],reg=[];
   for(let s0=0;s0<w*h;s0++){if(bin[s0]||seen[s0])continue;seen[s0]=1;st.push(s0);reg.length=0;let border=false;
     while(st.length){const p=st.pop();reg.push(p);const x=p%w;if(x===0||x===w-1||p<w||p>=w*(h-1))border=true;
       if(x>0&&!bin[p-1]&&!seen[p-1]){seen[p-1]=1;st.push(p-1)}if(x<w-1&&!bin[p+1]&&!seen[p+1]){seen[p+1]=1;st.push(p+1)}if(p>=w&&!bin[p-w]&&!seen[p-w]){seen[p-w]=1;st.push(p-w)}if(p<w*(h-1)&&!bin[p+w]&&!seen[p+w]){seen[p+w]=1;st.push(p+w)}}
-    if(!border&&reg.length<=maxA){let ok=true;if(spx){let a=w,b=0,e=h,f=0;for(const p of reg){const x=p%w,y=(p-x)/w;if(x<a)a=x;if(x>b)b=x;if(y<e)e=y;if(y>f)f=y}const bw=b-a+1,bh=f-e+1;ok=bh<=spx*.75&&bw>=bh*.9}if(ok)for(const p of reg)out[p]=1}}
+    if(!border&&reg.length<=maxA){let ok=true;if(spx){let a=w,b=0,e=h,f=0;for(const p of reg){const x=p%w,y=(p-x)/w;if(x<a)a=x;if(x>b)b=x;if(y<e)e=y;if(y>f)f=y}const bw=b-a+1,bh=f-e+1;ok=okf?okf(bw,bh,reg.length,reg,e):bh<=spx*.75&&bw>=bh*.9}if(ok)for(const p of reg)out[p]=1}}
   return out}
 function fillHoles(bin,w,h){const out=new Uint8Array(w*h);const bg=new Uint8Array(w*h);const st=[];
   for(let x=0;x<w;x++){st.push(x,(h-1)*w+x)}for(let y=0;y<h;y++){st.push(y*w,y*w+w-1)}
@@ -2538,7 +2545,20 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
   /* 五線1本のインクの縦の太さ（連桁と見分けるため。にじんだスキャンでも間隔の3割まで） */const sp0=staves.reduce((a,s)=>a+s.sp,0)/staves.length,stInk=(()=>{const R=[];for(const s of staves)for(let j=0;j<5;j++){const yc=Math.round(s.top+j*s.sp);for(let x=Math.round(w*.1);x<w*.9;x+=7){if(!ink[yc*w+x])continue;let a=yc,b=yc;while(a>0&&ink[(a-1)*w+x])a--;while(b<h-1&&ink[(b+1)*w+x])b++;R.push(b-a+1)}}R.sort((p,q)=>p-q);return Math.min(R.length?R[R.length>>1]:2,Math.round(sp0*.3))})(),sp=staves.reduce((a,s)=>a+s.sp,0)/staves.length,stemw=Math.max(1,Math.round(sp*.18));
   /* 加線（短い横線）やタイの平らな部分を消す：細くて横に長い線 → 隣の音符どうしがつながらないように */
   {const L=Math.round(sp*1.2),T=stInk+1,rm=[];const hol=fillSmallHoles(clean,w,h,Math.round(sp*sp*1.1),sp),prot=new Uint8Array(w*h),PR=Math.max(2,T+1);for(let i=0;i<w*h;i++)if(hol[i]&&!clean[i]){const x=i%w,y=(i-x)/w;for(let k=-PR;k<=PR;k++){const yy=y+k;if(yy>=0&&yy<h)prot[yy*w+x]=1}}for(let y=1;y<h-1;y++){let x=0;while(x<w){if(!clean[y*w+x]){x++;continue}let e=x;while(e<w&&clean[y*w+e])e++;if(e-x>=L)for(let k=x;k<e;k++){let a=y,b=y;while(a>0&&clean[(a-1)*w+k]&&y-a<=T)a--;while(b<h-1&&clean[(b+1)*w+k]&&b-y<=T)b++;if(b-a+1<=T&&!prot[y*w+k])rm.push(y*w+k)}x=e}}for(const i of rm)clean[i]=0}
-  let dl=clean;const nd=Math.max(1,Math.round(sp*.12));for(let i=0;i<nd;i++)dl=dil3(dl,w,h);let fl=fillSmallHoles(dl,w,h,Math.round(sp*sp*1.1),sp);for(let i=0;i<nd;i++)fl=ero3(fl,w,h);for(let i=0;i<w*h;i++)if(clean[i])fl[i]=1;const ho=hOpen(fl,w,h,Math.max(stemw,Math.round(sp*.25)));
+  let dl=clean;const nd=Math.max(1,Math.round(sp*.12));for(let i=0;i<nd;i++)dl=dil3(dl,w,h);let fl=fillSmallHoles(dl,w,h,Math.round(sp*sp*1.1),sp);for(let i=0;i<nd;i++)fl=ero3(fl,w,h);for(let i=0;i<w*h;i++)if(clean[i])fl[i]=1;
+  const holeM=new Uint8Array(w*h);
+  /* 白い玉（2分・全音符）：五線を消すと輪の上下が切れて穴が開くので、五線つきの元の画像で中の穴を探して埋める */
+  {const ink2=new Uint8Array(w*h);for(let i=0;i<w*h;i++)ink2[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)<225?1:0;const ink2o=ink2.slice();const onLn=new Uint8Array(h);for(const S of staves)for(let j=0;j<5;j++){const yc=Math.round(S.top+j*S.sp);for(let y=yc-Math.ceil(stInk/2)-1;y<=yc+Math.ceil(stInk/2)+1;y++)if(y>=0&&y<h)onLn[y]=1}
+  /* 穴のふちのうち、五線に接している割合（玉の穴は上下の先だけ、五線のすき間や連桁の角は一辺まるごと） */const lineFrac=reg=>{let b=0,l=0;for(const p of reg){const x=p%w,y=(p-x)/w;for(const q of[p-1,p+1,p-w,p+w])if(q>=0&&q<w*h&&ink2o[q]){b++;if(onLn[(q/w)|0])l++;break}}return b?l/b:1};const ringOK=(reg,e,bh)=>{/* 五線にふれる穴だけ（歌詞の文字の穴などを除く） */let xa=w,xb=0;for(const p of reg){const x=p%w;if(x<xa)xa=x;if(x>xb)xb=x}const cx=Math.round((xa+xb)/2),cy=Math.round(e+bh/2);
+    if(!staves.some(S=>cy>=S.top-sp*.6&&cy<=S.top+4*S.sp+sp*.6)){
+      /* 五線の外（加線の上の玉）：玉より左右に長い加線が上下すぐにあるときだけ */
+      if(!staves.some(S=>cy>=S.top-sp*4&&cy<=S.top+4*S.sp+sp*4))return false;const L0=Math.round(xa-sp*.35),L1=Math.round(xb+sp*.35);if(L0<0||L1>=w)return false;let led=false;
+      for(let y=Math.round(cy-sp*.75);y<=Math.round(cy+sp*.75)&&!led;y++){if(y<0||y>=h)continue;let ok=true;for(let x=L0;x<=L1;x++)if(!ink2o[y*w+x]){ok=false;break}if(ok)led=true}if(!led)return false}
+    /* まわりの輪が細い（上下は輪か五線、左右は輪＋符尾くらい）：連桁の間・玉と玉の間・記号のすき間を除く */
+    const run=(x,y,dx,dy)=>{let n=0;while(x>=0&&x<w&&y>=0&&y<h&&ink2o[y*w+x]){n++;x+=dx;y+=dy}return n};
+    const top=e,bot=e+bh-1;let ty=top-1,by=bot+1;const qx=Math.max(1,Math.round((xb-xa)/4)),qy=Math.max(1,Math.round(bh/4)),R4=[Math.min(run(cx,ty,0,-1),run(cx-qx,ty,0,-1),run(cx+qx,ty,0,-1)),Math.min(run(cx,by,0,1),run(cx-qx,by,0,1),run(cx+qx,by,0,1)),Math.min(run(xa-1,cy,-1,0),run(xa-1,cy-qy,-1,0),run(xa-1,cy+qy,-1,0)),Math.min(run(xb+1,cy,1,0),run(xb+1,cy-qy,1,0),run(xb+1,cy+qy,1,0))],okR=R4[0]<=sp*.4&&R4[1]<=sp*.4&&R4[2]<=sp*.7&&R4[3]<=sp*.7;return okR};const hiA=fillSmallHoles(ink,w,h,Math.round(sp*sp*.9),sp,(bw,bh,n,reg,e)=>bh<=sp*.75&&bw>=bh*.9&&bw>=sp*.5&&(bh<=sp*.45||lineFrac(reg)<=.3)&&ringOK(reg,e,bh)),hi=fillSmallHoles(ink2,w,h,Math.round(sp*sp*.9),sp,(bw,bh,n,reg,e)=>{if(!(bh<=sp*1.0&&bh>=sp*.2&&bw>=sp*.5&&bw<=sp*1.5&&bw>=bh*.55&&n>=bw*bh*.4&&n<=bw*bh*.86))return false;/* 楕円：一番広い行が上下のまん中あたり（連桁と五線のすき間の三角形などを除く） */const rw=new Array(bh).fill(0);for(const p of reg)rw[((p/w)|0)-e]++;let mi=0;for(let k=1;k<bh;k++)if(rw[k]>rw[mi])mi=k;if(!(mi>=bh*.2&&mi<=bh*.8&&rw[0]<=rw[mi]*.6&&rw[bh-1]<=rw[mi]*.6))return false;if(lineFrac(reg)>.4)return false;
+    return ringOK(reg,e,bh)}),R=Math.max(2,Math.round(sp*.25));for(let i=0;i<w*h;i++)if(hiA[i]&&!ink[i])hi[i]=1,ink2[i]=0;for(let i=0;i<w*h;i++)if(hi[i]&&!ink2[i]){holeM[i]=1;if(fl[i])continue;fl[i]=1;const x=i%w,y=(i-x)/w;for(let yy=Math.max(0,y-R);yy<=Math.min(h-1,y+R);yy++)for(let xx=Math.max(0,x-R);xx<=Math.min(w-1,x+R);xx++)if(ink2o[yy*w+xx]&&!fl[yy*w+xx])fl[yy*w+xx]=2}for(let i=0;i<w*h;i++)if(fl[i]===2)fl[i]=1}
+  const ho=hOpen(fl,w,h,Math.max(stemw,Math.round(sp*.25)));
   /* 縦に厚い所（玉）だけ残す：タイの中ほどや連桁など、縦に薄い横長の部分を切り離す */
   const th2=new Uint8Array(w*h),V=Math.round(sp*.55);for(let x=0;x<w;x++){let y=0;while(y<h){if(!ho[y*w+x]){y++;continue}let e=y;while(e<h&&ho[e*w+x])e++;if(e-y>=V)for(let k=y;k<e;k++)th2[k*w+x]=1;y=e}}
   const comps=labelCC(hOpen(th2,w,h,Math.max(1,Math.round(sp*.15))),w,h);const heads=[];
@@ -2624,6 +2644,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     const hg=c.y1-c.y0+1,wd=c.x1-c.x0+1;if(!loose&&!(hg>=.5*sp&&hg<=1.6*sp&&wd>=.75*sp&&wd<=3.2*sp&&c.cnt>.3*hg*wd))return null;
     const st=staves.reduce((b,s)=>Math.abs(c.cy-(s.top+2*s.sp))<Math.abs(c.cy-(b.top+2*b.sp))?s:b);if(c.cy<st.top-6*sp||c.cy>st.top+10*sp)return null;if(st.sigEnd&&c.cx<st.sigEnd)return null;
     let fill=0;for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++)fill+=clean[(Math.round(c.cy)+yy)*w+Math.round(c.cx)+xx]||0;fill/=9;
+    /* 玉の中に「埋めた穴」があれば白い玉（五線が穴の中を通っていても） */{let hn=0;for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)hn+=holeM[y*w+x];c._hn=hn;if(hn>=(c.x1-c.x0+1)*(c.y1-c.y0+1)*.06)fill=0}
     /* 白い玉かどうかを濃さでも確かめる：まん中が輪より明らかに明るければ白い玉（にじんだスキャンでも） */
     {const L=(x,y)=>{const i=(Math.round(y)*w+Math.round(x))*4;return d[i]*.3+d[i+1]*.59+d[i+2]*.11};let cl=0,n=0;for(let yy=-1;yy<=1;yy++)for(let xx=-1;xx<=1;xx++){cl+=L(c.cx+xx,c.cy+yy);n++}cl/=n;
      const ring=[];const rx=(c.x1-c.x0)/2,ry=(c.y1-c.y0)/2;for(let k=0;k<16;k++){const a=k/16*Math.PI*2;ring.push(L(c.cx+Math.cos(a)*rx*.8,c.cy+Math.sin(a)*ry*.75))}ring.sort((p,q)=>p-q);const rl=ring.slice(0,8).reduce((p,q)=>p+q,0)/8;
@@ -2636,6 +2657,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     /* 玉は楕円なので四隅が空く：四隅が埋まっているもの（連桁の切れ端・休符など）は除く */
     if(!c0.cut&&wd>=sp*1.1){const cw=Math.max(1,Math.round(wd*.18)),ch=Math.max(1,Math.round(hg*.18));let full=0;for(const[x0,y0]of[[c.x0,c.y0],[c.x1-cw+1,c.y0],[c.x0,c.y1-ch+1],[c.x1-cw+1,c.y1-ch+1]]){let n=0;for(let y=y0;y<y0+ch;y++)for(let x=x0;x<x0+cw;x++)n+=ho[y*w+x]||0;if(n>=cw*ch*.9)full++}if(full>=3)return null}
     let t=!best?'w':fill<.5?'h':'q';
+    /* 五線の中の全音符なら必ず穴が見つかる：穴のない符尾なしの形（4分休符など）は除く */if(t==='w'&&!c._hn&&c.cy>=st.top-sp*.5&&c.cy<=st.top+4*st.sp+sp*.5)return null;
     if(best&&fill>=.5){const ey=best.d==='u'?Math.round(c.cy-hh+1-best.n):Math.round(c.cy+hh-1+best.n);const y0=best.d==='u'?Math.max(0,ey-Math.round(sp*.3)):Math.max(0,ey-Math.round(sp*1.6)),y1=best.d==='u'?Math.min(h,ey+Math.round(sp*1.6)):Math.min(h,ey+Math.round(sp*.3)),x0=best.x+stemw+1,x1=Math.min(w,best.x+Math.round(sp*1.3));
       let s=0,nn=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){s+=clean[y*w+x];nn++}if(nn&&s/nn>.10){t='8';
         /* 旗の数：符尾のすぐ横を縦に見て、離れた黒い部分が2つあれば16分 */
@@ -2677,6 +2699,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
       if(cut>=0&&mn<=Math.max(...cols)*.75){return[part(c,c.x0,c.x0+cut,c.y0,c.y1),part(c,c.x0+cut+1,c.x1,c.y0,c.y1)].filter(Boolean).flatMap(q=>split(q,dep+1))}}
     return[c]};
   for(const c0 of comps)for(const c of split(c0)){const hd=analyze(c,false);if(hd)heads.push(hd)}
+  if(window.__SV){window.__SV._dbg={st:staves.map(s=>[Math.round(s.top/sc),+(s.sp/sc).toFixed(2),s.sigEnd?Math.round(s.sigEnd/sc):0]),sc,w,h,M:{clean,fl,ho,th2},sp:sp/sc,comps:comps.map(c=>[Math.round(c.cx/sc),Math.round(c.cy/sc),+((c.x1-c.x0+1)/sp).toFixed(2),+((c.y1-c.y0+1)/sp).toFixed(2),+(c.cnt/((c.x1-c.x0+1)*(c.y1-c.y0+1))).toFixed(2)])}}
   /* テンプレート照合：見つかった黒い玉の平均の形で、五線の各高さを横に探して、取りこぼした玉を拾う（重なった二重唱・つながった玉など） */
   let TM=null;{const TW=Math.round(sp*1.5)|1,TH=Math.round(sp*1.05)|1,hw=TW>>1,hh=TH>>1,lum=i=>255-(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);
    const mk=list=>{if(list.length<4)return null;const T=new Float32Array(TW*TH);for(const hd of list){const[cx,cy]=hd._c;for(let y=0;y<TH;y++)for(let x=0;x<TW;x++){const X=Math.round(cx)-hw+x,Y=Math.round(cy)-hh+y;if(X>=0&&X<w&&Y>=0&&Y<h)T[y*TW+x]+=lum(Y*w+X)}}
