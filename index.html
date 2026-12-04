@@ -184,7 +184,7 @@ input[type=range]:hover{background:linear-gradient(to right,var(--accent) var(--
 .toggles button{border:1px solid var(--line2);background:var(--surf);border-radius:999px;padding:5px 13px;font-size:13px;color:var(--ink2)}
 .toggles button:hover{background:var(--hover)}
 .toggles button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
-.wcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 6px}.wcta .btn{min-height:48px;justify-content:center;font-size:15px}@media(max-width:420px){.wcta{grid-template-columns:1fr}}.scban{border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surf));border-radius:14px;padding:14px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.scban b{display:block;font-size:15px;color:var(--ink)}.scban span.sub{font-size:12.5px;color:var(--ink2)}.sheet .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:16px}
+.wcta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 6px}.wcta .btn{min-height:48px;justify-content:center;font-size:15px}@media(max-width:420px){.wcta{grid-template-columns:1fr}}#svTp.coach .tp-btn{animation:coachPulse 1.1s ease-in-out infinite}@keyframes coachPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 0%,transparent)}}@media (prefers-reduced-motion:reduce){#svTp.coach .tp-btn{animation:none;outline:3px solid var(--accent)}}.scban{border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surf));border-radius:14px;padding:14px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.scban b{display:block;font-size:15px;color:var(--ink)}.scban span.sub{font-size:12.5px;color:var(--ink2)}.sheet .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding-top:16px}
 .plchk{display:flex;flex-direction:column;gap:6px}
 .plchk label{display:flex;gap:10px;align-items:center;font-size:14px}
 .plchk input{accent-color:var(--accent);width:16px;height:16px}
@@ -2085,7 +2085,7 @@ async function openScore(id){const t=S.tracks.get(id);if(!t)return;if(!t.score){
   const blob=await tx('blobs','readonly',st=>st.get('pdf:'+id));
   if(!blob){SV.noFile=true;$('#svStage').innerHTML=`<div class="sv-empty"><b>この端末に楽譜PDFがありません</b><span>バックアップから移した場合など、PDFファイル自体は引き継がれません。もう一度取り込んでください。</span><button class="btn primary" data-act="scoreReplace" data-id="${id}">${IC.score}楽譜PDFを取り込む</button></div>`;return}
   let doc;try{progress('楽譜を表示中…');doc=await openPdfDoc(await blob.arrayBuffer());progress(null)}catch(e){progress(null);toast('楽譜を開けませんでした');return}
-  if(SV.id!==id||$('#scoreView').hidden){try{doc.destroy()}catch(_){}return}if(SV.doc&&SV.doc!==doc){try{SV.doc.destroy()}catch(_){}}SV.doc=doc;try{if(!localStorage.getItem('crate.scoreTips'))setTimeout(scoreTips,300)}catch(_){}if(t.score.pages!==SV.doc.numPages){t.score.pages=SV.doc.numPages;saveTrack(t)}scEd(t);await gotoPage(Math.min(t.score.page||1,scPages(t)),true)}
+  if(SV.id!==id||$('#scoreView').hidden){try{doc.destroy()}catch(_){}return}if(SV.doc&&SV.doc!==doc){try{SV.doc.destroy()}catch(_){}}SV.doc=doc;if(S.sampleCoach){S.sampleCoach=false;/* サンプルを開いた直後は、移調パネルを開いて ♭♯ を押すよう案内（最初の「できた」体験まで1タップ） */setTimeout(()=>{if(SV.id!==id||$('#scoreView').hidden)return;setTpOpen(true);progress('♭ か ♯ を押してみてください。楽譜がそのキーに書き換わります');requestAnimationFrame(()=>requestAnimationFrame(()=>{const st=$('#svStage'),el=$('#prog');if(st&&el){el.style.bottom='auto';el.style.top=(st.getBoundingClientRect().top+8)+'px'}}));const tpEl=$('#svTp');if(tpEl){tpEl.classList.add('coach');setTimeout(()=>tpEl.classList.remove('coach'),9000)}clearTimeout(toastT);toastT=setTimeout(()=>progress(null),8000);track('sample_coach')},700)}else try{if(!localStorage.getItem('crate.scoreTips'))setTimeout(scoreTips,300)}catch(_){}if(t.score.pages!==SV.doc.numPages){t.score.pages=SV.doc.numPages;saveTrack(t)}scEd(t);await gotoPage(Math.min(t.score.page||1,scPages(t)),true)}
 function closeScore(){const el=$('#scoreView');if(el.hidden)return;el.hidden=true;el.innerHTML='';document.body.classList.remove('score-open','score-editing');if(SV.task)try{SV.task.cancel()}catch(_){}if(SV.doc){const doc=SV.doc,t=S.tracks.get(SV.id);SV.doc=null;if(t&&t.score&&(SV.undo.length||!t.score.thumb)){makeThumb(doc,t).then(u=>{t.score.thumb=u;saveTrack(t);if(S.view==='scores')renderView()}).catch(()=>{}).finally(()=>doc.destroy())}else doc.destroy()}SV.id=null;SV.edit=false;SV.cropMode=false;SV.op=null}
 function fmtTurn(t,n){const o=scEd(t).order[n-1],v=t.score.turns&&t.score.turns[o];return v!=null?fmt(v):(n===1?'0:00':'—')}
 function scoreShell(t){const sc=t.score;
@@ -3184,7 +3184,7 @@ function adBannerStart(){const A=natPlugin('AdMob');if(!A||Ban.obs)return;
   Ban.obs=new MutationObserver(()=>adBannerSync());Ban.obs.observe(document.body,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});adBannerSync()}
 async function adBannerOff(){const A=natPlugin('AdMob');document.body.classList.remove('ad-banner');if(!A||!Ban.on)return;Ban.on=false;Ban.shown=false;try{await A.removeBanner()}catch(_){}}
 /* 演奏中は出さない。PDFの保存・送信が終わった後に、2回に1回・90秒以上あけて表示 */
-async function scoreSampleLoad(){try{progress('サンプル楽譜を読み込み中…');const r=await fetch('vendor/sample-score.pdf');const b=await r.blob();progress(null);S.pdfTarget=null;S.pdfNew=true;importScoreFiles([new File([b],'サンプル楽譜（シューマン「詩人の恋」第2曲）.pdf',{type:'application/pdf'})])}catch(e){progress(null);toast('サンプル楽譜を読み込めませんでした')}}
+async function scoreSampleLoad(){S.sampleCoach=true;try{progress('サンプル楽譜を読み込み中…');const r=await fetch('vendor/sample-score.pdf');const b=await r.blob();progress(null);S.pdfTarget=null;S.pdfNew=true;importScoreFiles([new File([b],'サンプル楽譜（シューマン「詩人の恋」第2曲）.pdf',{type:'application/pdf'})])}catch(e){progress(null);toast('サンプル楽譜を読み込めませんでした')}}
 /* 広告なし版の案内：PDFを3回・15回・40回書き出したあとに1回ずつ（全画面広告とは重ならない回） */
 function proUpsellMaybe(){if(Pro.on||!isNative())return;track('upsell_shown');
   setTimeout(()=>sheet(`<h2>広告なしで使いませんか</h2>
@@ -3364,7 +3364,7 @@ function modeText(){return S.cloudState==='on'?{t:'PC・スマホで同期中',d
 function welcomeSheet(){const m=modeText();
   sheet(`<div class="welcome"><div class="brand big"><i>${IC.disc}</i><div>CRAT<b>E</b><small>楽譜をかんたん移調</small></div></div>
    <p class="lead">印刷した楽譜を写真に撮るだけで、歌いやすいキーに移調。音符をタップして再生したり、PDFで保存してLINEで送れます。</p>
-   <div class="wcta"><button class="btn primary" data-act="welcomeScore">${IC.plus}楽譜を撮る・選ぶ</button><button class="btn" data-act="welcomeSample">サンプル楽譜で試す</button></div>
+   <div class="wcta"><button class="btn primary" data-act="welcomeScore">${IC.plus}楽譜を撮る・選ぶ</button><button class="btn" data-act="welcomeSample">サンプル楽譜で試す（10秒）</button></div>
    <ol class="steps">
     <li><b>楽譜を読み込む</b><span>「楽譜を追加」から写真を撮るか、PDF・画像を選びます。読み取りミスは音符をタップして直せます。</span></li>
     <li><b>移調する</b><span>画面上の ♯ ♭ ボタンを押すだけ。音符も調号も自動で書き換わります。</span></li>
