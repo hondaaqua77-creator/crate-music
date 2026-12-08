@@ -13,3 +13,8 @@ d=get(f'/apps/{APP}/customerReviews?limit=200&sort=-createdDate&include=response
 revs=d.get('data',[]); print(f'REVIEWS count={len(revs)}')
 for r in revs:
     a=r['attributes']; print(f"REVIEW {a.get('createdDate','')[:10]} {a.get('rating')}★ [{a.get('territory')}] {a.get('title','')} / {(a.get('body') or '').replace(chr(10),' ')[:300]} replied={'yes' if r.get('relationships',{}).get('response',{}).get('data') else 'no'}")
+# 星だけの評価（文章なし）は customerReviews に出ないので、公開ストアの数字も出す
+try:
+    lk=json.load(urllib.request.urlopen(f'https://itunes.apple.com/lookup?id={APP}&country=jp',timeout=20))['results'][0]
+    print(f"RATINGS count={lk.get('userRatingCount')} avg={lk.get('averageUserRating')} current_version={lk.get('userRatingCountForCurrentVersion')}")
+except Exception as e: print('RATINGS error',e)
