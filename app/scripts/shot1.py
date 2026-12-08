@@ -62,7 +62,15 @@ def render(W, H, before, after, head=HEAD):
     d.text((gx + r - d.textlength(s, font=af) / 2, ay + r - S(46)), s, font=af, fill=RED)
     d.text((gx + 2 * r + S(36), ay + r - S(42)), s2, font=lf, fill=WHITE)
     by = H - S(420)
-    items = ["写真で移調", "キー変更", "PDFで共有"]
+    # 下の空きに「楽器・カポにも1タップ」：検索されやすい B♭管・E♭管・F管・カポを見せる
+    iy = y2 + ch + ((by - (y2 + ch)) - S(260)) / 2
+    ctext(d, iy, "楽器・カポにも1タップで", f(SANS_B, S(60)), WHITE, W)
+    chips = ["B♭管", "E♭管", "F管", "カポ"]; cf = f(SANS_B, S(56)); cg = S(24)
+    cws = [d.textlength(t, font=cf) + S(76) for t in chips]; cx = (W - sum(cws) - cg * (len(chips) - 1)) / 2
+    for t, w_ in zip(chips, cws):
+        d.rounded_rectangle((cx, iy + S(110), cx + w_, iy + S(230)), S(60), fill=WHITE)
+        d.text((cx + S(38), iy + S(132)), t, font=cf, fill=RED); cx += w_ + cg
+    items = ["写真で移調", "PDFで送る", "音源も移調"]
     bf = f(SANS_B, S(52)); gap = S(28)
     ws = [d.textlength(t, font=bf) + S(80) for t in items]; x = (W - sum(ws) - gap * 2) / 2
     for t, w_ in zip(items, ws):
