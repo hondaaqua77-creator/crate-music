@@ -37,5 +37,10 @@ def day(d):
 
 
 today = datetime.date.today()
+tot = {'downloads': 0, 'updates': 0, 'iap': 0, 'proceeds': 0}
 for i in range(DAYS, 0, -1):
-    print(day((today - datetime.timedelta(days=i)).isoformat()))
+    line = day((today - datetime.timedelta(days=i)).isoformat()); print(line)
+    for kv in line.split()[1:]:
+        if '=' in kv:
+            k, v = kv.split('='); tot[k] += int(v)
+print('TOTAL ' + ' '.join(f'{k}={v}' for k, v in tot.items()) + f' days={DAYS}')
