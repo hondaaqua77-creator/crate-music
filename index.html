@@ -1989,6 +1989,19 @@ let thumbBusy=false;async function fillThumbs(){if(thumbBusy)return;thumbBusy=tr
 function scoreAdd(){let seen=false;try{seen=localStorage.getItem('crate.shotGuide')==='1'}catch(_){}if(!seen){shotGuide('first');return}scorePick()}
 function scorePick(){S.pdfTarget=null;S.pdfNew=true;const i=$('#pdfIn');i.value='';i.click()}
 /* 初めて楽譜を取り込むときの撮り方ガイド。写真の読み取りに失敗して離れる人を減らす（メニューと「音符が見つからない」から再表示できる） */
+/* 読み取りの間違いを報告：送り先（メールなど）は本人が選ぶ。画像は本人がチェックしたときだけ添える */
+function omrReportSheet(){const types=[['miss','音符が読み取られていない'],['extra','音符でないものを音符と読んだ'],['pitch','音の高さ・臨時記号が違う'],['rhythm','音の長さ（4分・2分など）が違う'],['other','その他']];
+  track('omr_report_open',{});
+  sheet(`<div class="hd"><h2>読み取りの間違いを報告</h2></div><div class="bd"><p class="muted" style="margin:0 0 10px">うまく読み取れなかった楽譜を教えてください。読み取りの改善に使います。</p>
+   ${types.map((t,i)=>`<label class="row" style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="radio" name="omrT" value="${t[0]}" ${i?'':'checked'}>${t[1]}</label>`).join('')}
+   <textarea id="omrC" rows="3" placeholder="気づいたこと（なくても大丈夫です）" style="width:100%;margin-top:8px;font-size:16px"></textarea>
+   <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="omrImg"><span>このページの画像を添える<br><small class="muted">送り先を選ぶ画面が開き、あなたが選んだ相手にだけ送られます</small></span></label></div>
+   <div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">やめる</button><button class="btn primary" data-act="omrReportSend">送る</button></span></div>`)}
+async function omrReportSend(){const tyEl=document.querySelector('input[name=omrT]:checked'),ty=(tyEl||{}).value||'other',tyL=tyEl?tyEl.parentElement.textContent.trim():'その他',c=($('#omrC')||{}).value||'',img=!!($('#omrImg')||{}).checked;
+  const page=(SV&&SV.page!=null)?SV.page+1:'-',body=`【CRATE 読み取りの報告】\n種類：${tyL}\nページ：${page}\n内容：${c}\n端末：${navigator.userAgent.slice(0,120)}`;
+  track('omr_report',{type:ty,img:img?1:0});closeSheet();
+  if(img&&isNative()){try{const cv=$('#svCv');const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.85));await nativeShareFile(blob,'crate-report.jpg',{title:'CRATE 読み取りの報告',text:body+'\n送り先：crate.scoreapp@gmail.com'});progress('ありがとうございます。送り先にメールを選んでください');return}catch(_){}}
+  location.href='mailto:crate.scoreapp@gmail.com?subject='+encodeURIComponent('CRATE 読み取りの報告')+'&body='+encodeURIComponent(body)}
 function shotGuide(from){try{localStorage.setItem('crate.shotGuide','1')}catch(_){}track('shot_guide',{from:from||'menu'});
   const sv=d=>`<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const tips=[
@@ -3331,7 +3344,7 @@ function parsePageSel(v,n){v=String(v||'').normalize('NFKC').replace(/すべて|
 /* メニューは「表示」「楽譜」「やり直し」「ヘルプ」「削除」の順。上のボタンと同じ機能（編集・移調）は置かない */
 function scoreMenu(btn,id){const t=curT();openActMenu(btn,[['scoreFitW','横幅に合わせる',IC.fitw],['scoreFitP','ページ全体を表示',IC.fitp],['scoreResetView','このページの表示位置をリセット',IC.undo],'-',
   ['svExport','PDFで保存・送る',IC.dl],...(t&&t.scoreOnly?[['scoreRename','楽譜の名前を変更',IC.pen],...(t.score&&t.score.song?[['songPick','一緒に再生する曲を変更',IC.note]]:[])]:[]),['scoreReplace','楽譜PDFを差し替える',IC.score],['svPages','ページの並べ替え・回転・削除',IC.pages],'-',
-  ['scoreTurnClear','ページめくり位置をすべて解除',IC.flag],...(t&&hasEdits(t)?[['svEditReset','書き込みをすべて取り消す',IC.undo]]:[]),'-',['shotGuideM','写真の撮り方のコツ',IC.score],...(isNative()?[['rateApp','アプリを評価する',IC.star]]:[]),['scoreHelp','使い方を見る',IC.help],'-',['scoreDelete','楽譜を削除',IC.trash,'danger']])}
+  ['scoreTurnClear','ページめくり位置をすべて解除',IC.flag],...(t&&hasEdits(t)?[['svEditReset','書き込みをすべて取り消す',IC.undo]]:[]),'-',['shotGuideM','写真の撮り方のコツ',IC.score],['omrReport','読み取りの間違いを報告',IC.help],...(isNative()?[['rateApp','アプリを評価する',IC.star]]:[]),['scoreHelp','使い方を見る',IC.help],'-',['scoreDelete','楽譜を削除',IC.trash,'danger']])}
 function smartSheet(){const tagsUsed=[...new Set(all().flatMap(t=>t.tags||[]))],genres=[...new Set(all().map(t=>t.genre).filter(Boolean))],artists=[...new Set(all().map(t=>t.artist).filter(Boolean))];
   const opt=(l,ph)=>`<option value="">${ph}</option>`+l.sort((a,b)=>a.localeCompare(b,'ja')).map(x=>`<option>${esc(x)}</option>`).join('');
   sheet(`<h2>条件で自動プレイリスト</h2><p style="margin:0;color:var(--muted);font-size:13px">条件に合う曲が自動で集まります。曲の評価やタグを変えると中身も変わります。</p>
@@ -3529,7 +3542,7 @@ document.addEventListener('click',e=>{
     if(act==='keyStep'){const t=S.tracks.get(id||S.queue[S.qi]);if(t)setKeyFor(t.id,(t.key||0)+(+a.dataset.d));else changeKey(+a.dataset.d);return}
     if(act==='keySet'){setKeyFor(id||S.queue[S.qi],+a.dataset.k);return}
     if(act==='keyOpen'){keySheet(id);return}
-    if(act==='scoreAdd'){scoreAdd();return}if(act==='homeSample'){track('sample_open',{from:'home'});scoreSampleLoad();return}if(act==='shotPick'){closeSheet();scorePick();return}if(act==='shotGuideM'){shotGuide('menu');return}if(act==='rateApp'){rateApp(a.closest('.side')?'side':'menu');return}
+    if(act==='scoreAdd'){scoreAdd();return}if(act==='homeSample'){track('sample_open',{from:'home'});scoreSampleLoad();return}if(act==='shotPick'){closeSheet();scorePick();return}if(act==='shotGuideM'){shotGuide('menu');return}if(act==='omrReport'){omrReportSheet();return}if(act==='omrReportSend'){omrReportSend();return}if(act==='rateApp'){rateApp(a.closest('.side')?'side':'menu');return}
     if(act==='scoreSample'){scoreSampleLoad();return}
     if(act==='scorePick'){closeSheet();pickScore(id);return}
     if(act==='songPick'){songPickSheet(id||SV.id);return}
