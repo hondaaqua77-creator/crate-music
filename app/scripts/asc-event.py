@@ -32,7 +32,7 @@ def upload(loc_id,kind,fn):
     call('PATCH',f"/appEventScreenshots/{s['id']}",{'data':{'type':'appEventScreenshots','id':s['id'],'attributes':{'uploaded':True}}})
     print('uploaded',kind,fn)
 def create():
-    a={'referenceName':E['referenceName'],'badge':E['badge'],'purpose':E['purpose'],'primaryLocale':'ja','priority':'NORMAL','territorySchedules':sched()}
+    a={'referenceName':E['referenceName'],'badge':E['badge'],'purpose':E['purpose'],'primaryLocale':'ja','priority':'NORMAL','territorySchedules':sched(),'deepLink':E['deepLink'],'purchaseRequirement':E['purchaseRequirement']}
     ev=find()
     if ev: call('PATCH',f"/appEvents/{ev['id']}",{'data':{'type':'appEvents','id':ev['id'],'attributes':{k:v for k,v in a.items() if k!='referenceName'}}}); print('updated event',ev['id'])
     else: ev=call('POST','/appEvents',{'data':{'type':'appEvents','attributes':a,'relationships':{'app':{'data':{'type':'apps','id':APP_ID}}}}})['data']; print('created event',ev['id'])
@@ -43,7 +43,8 @@ def create():
     print('EVENT_STATE',call('GET',f"/appEvents/{ev['id']}")['data']['attributes'].get('eventState'))
 def submit():
     ev=find(); assert ev,'event missing'
-    sub=call('POST','/reviewSubmissions',{'data':{'type':'reviewSubmissions','attributes':{'platform':'IOS'},'relationships':{'app':{'data':{'type':'apps','id':APP_ID}}}}})['data']
+    open_=[x for x in call('GET',f'/reviewSubmissions?filter[app]={APP_ID}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5')['data']]
+    sub=open_[0] if open_ else call('POST','/reviewSubmissions',{'data':{'type':'reviewSubmissions','attributes':{'platform':'IOS'},'relationships':{'app':{'data':{'type':'apps','id':APP_ID}}}}})['data']
     call('POST','/reviewSubmissionItems',{'data':{'type':'reviewSubmissionItems','relationships':{'reviewSubmission':{'data':{'type':'reviewSubmissions','id':sub['id']}},'appEvent':{'data':{'type':'appEvents','id':ev['id']}}}}})
     call('PATCH',f"/reviewSubmissions/{sub['id']}",{'data':{'type':'reviewSubmissions','id':sub['id'],'attributes':{'submitted':True}}}); print('submitted event',ev['id'])
 def status():
