@@ -62,7 +62,7 @@ def meta():
 
     en=m.get('en')
     if en:
-        a2={'description':en['description'],'keywords':en['keywords'],'whatsNew':en['whatsNew']}
+        a2={'description':en['description'],'keywords':en['keywords'],'whatsNew':en['whatsNew'],'supportUrl':'https://hondaaqua77-creator.github.io/crate-music/support/'}
         le=next((l for l in call('GET',f"/appStoreVersions/{v['id']}/appStoreVersionLocalizations")['data'] if l['attributes']['locale']=='en-US'),None)
         try:
             if le: call('PATCH',f"/appStoreVersionLocalizations/{le['id']}",{'data':{'type':'appStoreVersionLocalizations','id':le['id'],'attributes':a2}})
@@ -88,7 +88,8 @@ def attach():
 
 def submit():
     v=version(); assert v
-    sub=call('POST','/reviewSubmissions',{'data':{'type':'reviewSubmissions','attributes':{'platform':'IOS'},'relationships':{'app':{'data':{'type':'apps','id':APP_ID}}}}})['data']
+    op=call('GET',f'/reviewSubmissions?filter[app]={APP_ID}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5')['data']
+    sub=op[0] if op else call('POST','/reviewSubmissions',{'data':{'type':'reviewSubmissions','attributes':{'platform':'IOS'},'relationships':{'app':{'data':{'type':'apps','id':APP_ID}}}}})['data']
     call('POST','/reviewSubmissionItems',{'data':{'type':'reviewSubmissionItems','relationships':{'reviewSubmission':{'data':{'type':'reviewSubmissions','id':sub['id']}},
         'appStoreVersion':{'data':{'type':'appStoreVersions','id':v['id']}}}}})
     call('PATCH',f"/reviewSubmissions/{sub['id']}",{'data':{'type':'reviewSubmissions','id':sub['id'],'attributes':{'submitted':True}}})
