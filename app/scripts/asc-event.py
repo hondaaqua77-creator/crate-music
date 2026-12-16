@@ -29,7 +29,7 @@ def upload(loc_id,kind,fn):
         part=data[op['offset']:op['offset']+op['length']]
         req=urllib.request.Request(op['url'],method=op['method'],data=part,headers={h['name']:h['value'] for h in op['requestHeaders']})
         urllib.request.urlopen(req).read()
-    call('PATCH',f"/appEventScreenshots/{s['id']}",{'data':{'type':'appEventScreenshots','id':s['id'],'attributes':{'uploaded':True,'sourceFileChecksum':hashlib.md5(data).hexdigest()}}})
+    call('PATCH',f"/appEventScreenshots/{s['id']}",{'data':{'type':'appEventScreenshots','id':s['id'],'attributes':{'uploaded':True}}})
     print('uploaded',kind,fn)
 def create():
     a={'referenceName':E['referenceName'],'badge':E['badge'],'purpose':E['purpose'],'primaryLocale':'ja','priority':'NORMAL','territorySchedules':sched()}
