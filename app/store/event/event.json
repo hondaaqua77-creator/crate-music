@@ -1,0 +1,14 @@
+{
+  "referenceName": "卒業ソング 2027",
+  "badge": "SPECIAL_EVENT",
+  "purpose": "ATTRACT_NEW_USERS",
+  "publishStart": "2026-12-23T00:00:00+09:00",
+  "eventStart": "2027-01-06T00:00:00+09:00",
+  "eventEnd": "2027-02-05T23:59:00+09:00",
+  "territories": ["JPN"],
+  "ja": {
+    "name": "卒業ソングを歌いやすいキーに",
+    "shortDescription": "合唱が高すぎるときは、楽譜を撮って半音下げよう",
+    "longDescription": "卒業式・送別会の合唱曲を、みんなが歌いやすいキーに。楽譜を撮ってボタンを押すだけで音符も調号もまとめて書き換え、PDFでLINEに送れます。"
+  }
+}

@@ -60,6 +60,25 @@ def meta():
                         print('name/subtitle set on appInfo',info['id'])
                     except Exception: print('::warning::could not set name on appInfo',info['id'])
 
+    en=m.get('en')
+    if en:
+        a2={'description':en['description'],'keywords':en['keywords'],'whatsNew':en['whatsNew']}
+        le=next((l for l in call('GET',f"/appStoreVersions/{v['id']}/appStoreVersionLocalizations")['data'] if l['attributes']['locale']=='en-US'),None)
+        try:
+            if le: call('PATCH',f"/appStoreVersionLocalizations/{le['id']}",{'data':{'type':'appStoreVersionLocalizations','id':le['id'],'attributes':a2}})
+            else: call('POST','/appStoreVersionLocalizations',{'data':{'type':'appStoreVersionLocalizations','attributes':dict(locale='en-US',**{k:v2 for k,v2 in a2.items() if k!='whatsNew'}),
+                'relationships':{'appStoreVersion':{'data':{'type':'appStoreVersions','id':v['id']}}}}})
+            print('en-US version metadata set')
+        except Exception: print('::warning::en-US version localization failed')
+        for info in call('GET',f'/apps/{APP_ID}/appInfos')['data']:
+            ls=call('GET',f"/appInfos/{info['id']}/appInfoLocalizations")['data']; l=next((x for x in ls if x['attributes']['locale']=='en-US'),None)
+            try:
+                if l: call('PATCH',f"/appInfoLocalizations/{l['id']}",{'data':{'type':'appInfoLocalizations','id':l['id'],'attributes':{'name':en['name'],'subtitle':en['subtitle']}}})
+                else: call('POST','/appInfoLocalizations',{'data':{'type':'appInfoLocalizations','attributes':{'locale':'en-US','name':en['name'],'subtitle':en['subtitle']},
+                    'relationships':{'appInfo':{'data':{'type':'appInfos','id':info['id']}}}}})
+                print('en-US name/subtitle set on appInfo',info['id'])
+            except Exception: print('::warning::en-US appInfo failed',info['id'])
+
 def attach():
     v=version(); assert v, 'version missing'
     builds=call('GET',f'/builds?filter[app]={APP_ID}&filter[preReleaseVersion.version]={VERSION}&filter[processingState]=VALID&sort=-uploadedDate&limit=1')['data']

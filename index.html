@@ -3211,6 +3211,8 @@ function proUpsellMaybe(fromMenu){if(Pro.on||!isNative())return;track('upsell_sh
 function rateApp(from){track('rate_tap',{from:from||''});const and=window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()==='android';
   const u=and?'https://play.google.com/store/apps/details?id=com.hondaatsushi.crate&showAllReviews=true':'https://apps.apple.com/app/id6830933661?action=write-review';
   if(isNative())location.href=u;else window.open(u,'_blank','noopener')}
+/* 戻ってきて前回の楽譜を開いた人（＝使い続けている人）に、60日に1回だけ評価をお願いする。満足度で相手を選ぶことはしない */
+function reviewReturnMaybe(){if(!isNative())return;try{const n=+(localStorage.getItem('crate.exportN')||0),last=+(localStorage.getItem('crate.revRet')||0);if(n<1||Date.now()-last<60*864e5)return;localStorage.setItem('crate.revRet',String(Date.now()))}catch(_){return}setTimeout(()=>{if($('#layer .veil'))return;track('review_return');askReview()},4000)}
 async function askReview(){if(!isNative())return;track('review_asked');const R=natPlugin('InAppReview');if(!R)return;await new Promise(r=>setTimeout(r,1500));try{await R.requestReview()}catch(e){console.warn('review',e)}}
 
 /* ===== 紹介したくなる仕組み ===== */
@@ -3551,7 +3553,7 @@ document.addEventListener('click',e=>{
     if(act==='scoreRename'){const t=S.tracks.get(id||SV.id);if(t)nameSheet('楽譜の名前',t.title,v=>{t.title=v;saveTrack(t);render();const b=$('.sv-title b');if(b)b.textContent=v});return}
     if(act==='songLink'){const t=S.tracks.get(id);if(t&&t.score){if(a.dataset.song)t.score.song=a.dataset.song;else delete t.score.song;saveTrack(t);{const tp=tpOf(t);if(a.dataset.song&&tp.link&&tp.semi&&S.tracks.get(a.dataset.song))setKeyFor(a.dataset.song,tp.semi)}closeSheet();const el=$('#svTurn');if(el)el.dataset.sig='';renderTurnBar();render();toast(a.dataset.song?`「${(S.tracks.get(a.dataset.song)||{}).title||''}」と組み合わせました`:'曲との組み合わせを外しました')}return}
     if(act==='scorePlayOpen'){const t=S.tracks.get(id);if(t){const sid=scoreSongId(t);if(sid&&S.tracks.get(sid)){S.queue=[sid];S.queueOrig=[sid];playIdx(0)}else if(t.scoreOnly){openScore(id);toast('一緒に再生する曲が選ばれていません。下の「一緒に再生する曲を選ぶ」から選べます');return}openScore(id)}return}
-    if(act==='scoreOpen'){openScore(id||S.queue[S.qi]);return}if(act==='resumeOpen'){track('resume_open');openScore(id);return}if(act==='resumeNew'){track('resume_new');scoreAdd();return}
+    if(act==='scoreOpen'){openScore(id||S.queue[S.qi]);return}if(act==='resumeOpen'){track('resume_open');openScore(id);reviewReturnMaybe();return}if(act==='resumeNew'){track('resume_new');scoreAdd();return}
     if(act==='scoreClose'){const t=curT();if(t&&SV.undo.length&&snapEd()!==SV.savedSig&&!SV.askedSave){SV.askedSave=true;sheet(`<h2>変更した楽譜をPDFで保存しますか？</h2><p style="margin:0;color:var(--muted);font-size:13px">保存しなくても、変更はこのアプリの中に残ります。あとから「PDF保存」でも書き出せます。</p><div class="foot"><span></span><span class="actions"><button class="btn" data-act="scoreCloseNow">保存せずに閉じる</button><button class="btn primary" data-act="scoreSaveClose">${IC.dl}PDFで保存</button></span></div>`);return}closeScore();return}
     if(act==='scoreCloseNow'){closeSheet();closeScore();return}
     if(act==='scoreSaveClose'){closeSheet();exportScore();return}
