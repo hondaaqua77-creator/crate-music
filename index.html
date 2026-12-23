@@ -1467,7 +1467,7 @@ function toolbarHTML(o){return`<div class="toolbar">${o.search?`<input type="sea
   <button class="btn${S.selMode?' primary':''}" data-act="selMode">${IC.check}${S.selMode?'選択を終了':'選択して整理'}</button></div>${o.hint?`<div class="hint">${o.hint}</div>`:''}`}
 
 let current=[];
-function resumeHTML(v){if(v!=='all'&&v!=='scores')return'';let id=null;try{id=localStorage.getItem('crate.lastScore')}catch(_){}const t=id&&S.tracks.get(id);if(!t||!t.score||t.sample)return'';const k=tpLabel(t);
+function resumeHTML(v){if(v!=='all'&&v!=='scores')return'';let id=null;try{id=localStorage.getItem('crate.lastScore')}catch(_){}const t=id&&S.tracks.get(id);if(!t||!t.score||isSampleScore(t))return'';const k=tpLabel(t);
   return`<div class="resume"><button class="rsopen" data-act="resumeOpen" data-id="${t.id}" aria-label="前回の楽譜「${esc(t.title)}」を開く"><span class="rsth">${t.score.thumb?`<img src="${t.score.thumb}" alt="">`:IC.score}</span><span class="rstx"><small>前回の楽譜をすぐ開く</small><b>${esc(t.title)}</b>${k?`<em>${esc(k)}</em>`:''}</span></button><button class="btn" data-act="resumeNew">${IC.plus}次の楽譜</button></div>`}
 function renderView(){if(S.view==='dupes')S.view='all';const v=S.view;let h='';S.hmenu=null;const hasSample=all().some(t=>t.sample);
   const banner=protBannerHTML()+resumeHTML(v)+(scoreTracks().length?'':`<div class="scban"><div><b>楽譜を移調する</b><span class="sub">写真を撮るだけで、好きなキーや楽器用の楽譜になります</span></div><span class="actions"><button class="btn primary" data-act="scoreAdd">${IC.plus}楽譜を撮る・選ぶ</button><button class="btn" data-act="homeSample">サンプルで試す</button></span></div>`)+(hasSample?`<div class="banner"><span>いまは動作確認用のサンプル曲を表示しています。自分の曲を取り込むと自動で消えます。</span><span class="actions"><button class="btn primary" data-act="import">曲を取り込む</button><button class="btn" data-act="clearSamples">サンプルを消す</button></span></div>`:'');
@@ -2094,7 +2094,7 @@ async function renderPageCanvas(page,g,scale,C){const vp=page.getViewport({scale
   const task=page.render({canvasContext:ctx,viewport:vp});return{cv,task}}
 
 async function openScore(id){const t=S.tracks.get(id);if(!t)return;if(!t.score){pickScore(id);return}
-  try{if(!t.sample)localStorage.setItem('crate.lastScore',id)}catch(_){}closeMenu();document.body.classList.remove('np-full');const el=$('#scoreView');el.hidden=false;document.body.classList.add('score-open');SV.id=id;SV.noFile=false;
+  try{if(!isSampleScore(t))localStorage.setItem('crate.lastScore',id)}catch(_){}closeMenu();document.body.classList.remove('np-full');const el=$('#scoreView');el.hidden=false;document.body.classList.add('score-open');SV.id=id;SV.noFile=false;
   if(SV.doc){try{SV.doc.destroy()}catch(_){}SV.doc=null}if(SV.task)try{SV.task.cancel()}catch(_){}SV.edit=false;SV.preEdit=null;SV.tp=false;SV.chords={};SV.heads={};SV.askedSave=false;SV.cropMode=false;SV.op=null;SV.sel=null;SV.staves={};SV.undo=[];SV.redo=[];SV.thumbs.clear();
   el.innerHTML=scoreShell(t);bindScore();
   const blob=await tx('blobs','readonly',st=>st.get('pdf:'+id));
@@ -3199,6 +3199,8 @@ function adBannerStart(){const A=natPlugin('AdMob');if(!A||Ban.obs)return;
   Ban.obs=new MutationObserver(()=>adBannerSync());Ban.obs.observe(document.body,{attributes:true,attributeFilter:['class'],childList:true,subtree:true});adBannerSync()}
 async function adBannerOff(){const A=natPlugin('AdMob');document.body.classList.remove('ad-banner');if(!A||!Ban.on)return;Ban.on=false;Ban.shown=false;try{await A.removeBanner()}catch(_){}}
 /* 演奏中は出さない。PDFの保存・送信が終わった後に、2回に1回・90秒以上あけて表示 */
+/* 付属のサンプル楽譜は普通の楽譜として取り込まれるので、名前で見分ける */
+function isSampleScore(t){return!!t&&(!!t.sample||/^サンプル楽譜（/.test((t.score&&t.score.name)||t.title||''))}
 async function scoreSampleLoad(){S.sampleCoach=true;try{progress('サンプル楽譜を読み込み中…');const r=await fetch('vendor/sample-score.pdf');const b=await r.blob();progress(null);S.pdfTarget=null;S.pdfNew=true;importScoreFiles([new File([b],'サンプル楽譜（シューマン「詩人の恋」第2曲）.pdf',{type:'application/pdf'})])}catch(e){progress(null);toast('サンプル楽譜を読み込めませんでした')}}
 /* 広告なし版の案内：PDFを3回・15回・40回書き出したあとに1回ずつ（全画面広告とは重ならない回） */
 function proUpsellMaybe(fromMenu){if(Pro.on||!isNative())return;track('upsell_shown',{from:fromMenu?'menu':'export'});
@@ -3211,8 +3213,19 @@ function proUpsellMaybe(fromMenu){if(Pro.on||!isNative())return;track('upsell_sh
 function rateApp(from){track('rate_tap',{from:from||''});const and=window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()==='android';
   const u=and?'https://play.google.com/store/apps/details?id=com.hondaatsushi.crate&showAllReviews=true':'https://apps.apple.com/app/id6830933661?action=write-review';
   if(isNative())location.href=u;else window.open(u,'_blank','noopener')}
-/* 戻ってきて前回の楽譜を開いた人（＝使い続けている人）に、60日に1回だけ評価をお願いする。満足度で相手を選ぶことはしない */
-function reviewReturnMaybe(){if(!isNative())return;try{const n=+(localStorage.getItem('crate.exportN')||0),last=+(localStorage.getItem('crate.revRet')||0);if(n<1||Date.now()-last<60*864e5)return;localStorage.setItem('crate.revRet',String(Date.now()))}catch(_){return}setTimeout(()=>{if($('#layer .veil'))return;track('review_return');askReview()},4000)}
+/* 評価のお願いは、作業が終わって楽譜を閉じた静かなときに出す。初めて書き出した日の翌日以降も使っている人に、60日に1回だけ。満足度で相手を選ぶことはしない */
+function reviewOnClose(){if(!isNative())return;try{const n=+(localStorage.getItem('crate.exportN')||0),first=+(localStorage.getItem('crate.exportAt')||0),last=+(localStorage.getItem('crate.revRet')||0);
+    if(n<1||Date.now()-first<20*36e5||Date.now()-last<60*864e5)return;localStorage.setItem('crate.revRet',String(Date.now()))}catch(_){return}
+  setTimeout(()=>{if($('#layer .veil')||!$('#scoreView').hidden)return;track('review_return');askReview()},700)}
+/* 移調したのに書き出さずに閉じた人に、理由を1タップで聞く（30日に1回まで）。答えは種類だけを集計し、評価のお願いとは結びつけない */
+const EXIT_REASONS=[['view','アプリで見られれば十分'],['later','まだ途中・あとで続ける'],['misread','読み取りが間違っていた'],['howto','PDFの保存・送り方が分からない'],['look','仕上がりの見た目が気になる'],['other','その他']];
+function exitAskNeeded(t){if(!isNative()||!t||!t.score||isSampleScore(t)||!tpOn(tpOf(t))||SV.exported===t.id)return false;
+  try{if(Date.now()-(+(localStorage.getItem('crate.exitAsk')||0))<30*864e5)return false;localStorage.setItem('crate.exitAsk',String(Date.now()))}catch(_){return false}return true}
+function exitAskSheet(id){track('exit_ask');sheet(`<h2>PDFにしなかった理由は？</h2><p style="margin:0 0 12px;color:var(--muted);font-size:13px">1つ選ぶだけです。今後の改善に使います。</p>
+   <div style="display:grid;gap:8px;margin:0 0 12px">${EXIT_REASONS.map(r=>`<button class="btn" style="justify-content:flex-start;text-align:left" data-act="exitReason" data-k="${r[0]}" data-id="${esc(id)}">${r[1]}</button>`).join('')}</div>
+   <div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">答えない</button></span></div>`)}
+function exitReason(k){track('exit_reason',{reason:k});closeSheet();toast(k==='howto'?'楽譜を開いて「PDF保存」を押すと、保存も送信もできます':k==='misread'?'ありがとうございます。楽譜のメニューの「読み取りの間違いを報告」から、くわしく送れます':'ありがとうございます。改善に役立てます')}
+function scoreCloseDone(){const t=curT(),ask=exitAskNeeded(t),id=t&&t.id,real=!!(t&&!isSampleScore(t));closeScore();if(ask)exitAskSheet(id);else if(real)reviewOnClose()}
 async function askReview(){if(!isNative())return;track('review_asked');const R=natPlugin('InAppReview');if(!R)return;await new Promise(r=>setTimeout(r,1500));try{await R.requestReview()}catch(e){console.warn('review',e)}}
 
 /* ===== 紹介したくなる仕組み ===== */
@@ -3257,11 +3270,11 @@ async function referCard(id){const t=S.tracks.get(id);if(!t)return;try{const b=a
 function referMaybe(id){if(!isNative())return;track('refer_shown');
   setTimeout(()=>{if($('#layer .veil'))return;referSheet(id)},1600)}
 /* 書き出しの後に出すものは、1回に1つだけ（いくつも重ねると、どれも読まれない）。
-   優先：評価のお願い（2・8・25回目）＞紹介（4・12・30回目）＞広告なし版の案内（3・9・15・25・40回目）＞全画面広告。
+   優先：評価のお願い（5・20回目。ほかに翌日以降、楽譜を閉じたとき）＞紹介（4・12・30回目）＞広告なし版の案内（3・9・15・25・40回目）＞全画面広告。
    初めての書き出しでは全画面広告を出さない。案内を出した回も広告は出さない */
-function afterExport(id){if(!isNative())return;let n=0;try{n=+(localStorage.getItem('crate.exportN')||0)+1;localStorage.setItem('crate.exportN',String(n))}catch(_){}
+function afterExport(id){if(id)SV.exported=id;if(!isNative())return;let n=0;try{n=+(localStorage.getItem('crate.exportN')||0)+1;localStorage.setItem('crate.exportN',String(n));if(n===1)localStorage.setItem('crate.exportAt',String(Date.now()))}catch(_){}
   track('export_done',{nth:n});
-  if(n===1||n===5||n===20){askReview();return}
+  if(n===5||n===20){askReview();return}
   if((n===4||n===12||n===30)&&id){referMaybe(id);return}
   if((n===3||n===9||n===15||n===25||n===40)&&!Pro.on){proUpsellMaybe();return}
   if(n>1)adAfterExport()}
@@ -3319,8 +3332,8 @@ function exportScore(){const t=curT();if(!t||!SV.doc)return;track('export_open')
     const canShareFile=f=>{if(isNative())return true;try{return!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(_){return false}};
     const shareText=()=>{const k=tpLabel(t),b=k?`${k}の楽譜です。`:'楽譜を送ります。';return Pro.on?b:`${b}\n\n（楽譜アプリ「CRATE」で移調しました）\n${APP_URL}`};
     const ready=()=>{const kb=Math.max(1,Math.round(file.size/1024));go.disabled=false;sh.disabled=false;sh.hidden=!canShareFile(file);/* スマホは「送る」を主役に */const sp=!sh.hidden&&(isMobile()||isNative());sh.classList.toggle('primary',sp);go.classList.toggle('primary',!sp);
-      msg.textContent=sh.hidden?`PDFができました（${kb}KB）。${isMobile()?'「保存する」で共有画面が開きます。「"ファイル"に保存」を選ぶと端末に保存されます。':'「保存する」でダウンロードフォルダに保存されます。'}元のPDFは変わりません。${t.sample?'':'\n次に楽譜をもらったときも、写真を撮るだけで移調できます。'}`
-        :`PDFができました（${kb}KB）。「送る」でLINE・メール${IS_ANDROID?'':'・AirDrop'}などにそのまま送れます。${IS_ANDROID?'「保存する」は共有画面で「ドライブ」や「ファイル」を選んでください。':isMobile()||isNative()?'「保存する」は共有画面で「"ファイル"に保存」を選んでください。':'「保存する」はダウンロードフォルダに保存します。'}${t.sample?'':'\n次に楽譜をもらったときも、写真を撮るだけで移調できます。'}`};
+      msg.textContent=sh.hidden?`PDFができました（${kb}KB）。${isMobile()?'「保存する」で共有画面が開きます。「"ファイル"に保存」を選ぶと端末に保存されます。':'「保存する」でダウンロードフォルダに保存されます。'}元のPDFは変わりません。${isSampleScore(t)?'':'\n次に楽譜をもらったときも、写真を撮るだけで移調できます。'}`
+        :`PDFができました（${kb}KB）。「送る」でLINE・メール${IS_ANDROID?'':'・AirDrop'}などにそのまま送れます。${IS_ANDROID?'「保存する」は共有画面で「ドライブ」や「ファイル」を選んでください。':isMobile()||isNative()?'「保存する」は共有画面で「"ファイル"に保存」を選んでください。':'「保存する」はダウンロードフォルダに保存します。'}${isSampleScore(t)?'':'\n次に楽譜をもらったときも、写真を撮るだけで移調できます。'}`};
     const build=async()=>{const my=++job;file=null;go.disabled=true;sh.disabled=true;msg.textContent='PDFを準備しています…';
       const pp=pagesSel();if(pp===false){msg.textContent=`ページの指定が読めません。「1-3, 5」のように1〜${scPages(t)}の番号で入力してください。`;return}
       try{const bytes=await buildEditedPdf(t,{ann:$('#pdfAnn').checked,keyLabel:!!($('#pdfKey')&&$('#pdfKey').checked),credit:!Pro.on,pages:pp});if(my!==job)return;track('export_pages',{n:pp?pp.length:scPages(t)});
@@ -3553,9 +3566,9 @@ document.addEventListener('click',e=>{
     if(act==='scoreRename'){const t=S.tracks.get(id||SV.id);if(t)nameSheet('楽譜の名前',t.title,v=>{t.title=v;saveTrack(t);render();const b=$('.sv-title b');if(b)b.textContent=v});return}
     if(act==='songLink'){const t=S.tracks.get(id);if(t&&t.score){if(a.dataset.song)t.score.song=a.dataset.song;else delete t.score.song;saveTrack(t);{const tp=tpOf(t);if(a.dataset.song&&tp.link&&tp.semi&&S.tracks.get(a.dataset.song))setKeyFor(a.dataset.song,tp.semi)}closeSheet();const el=$('#svTurn');if(el)el.dataset.sig='';renderTurnBar();render();toast(a.dataset.song?`「${(S.tracks.get(a.dataset.song)||{}).title||''}」と組み合わせました`:'曲との組み合わせを外しました')}return}
     if(act==='scorePlayOpen'){const t=S.tracks.get(id);if(t){const sid=scoreSongId(t);if(sid&&S.tracks.get(sid)){S.queue=[sid];S.queueOrig=[sid];playIdx(0)}else if(t.scoreOnly){openScore(id);toast('一緒に再生する曲が選ばれていません。下の「一緒に再生する曲を選ぶ」から選べます');return}openScore(id)}return}
-    if(act==='scoreOpen'){openScore(id||S.queue[S.qi]);return}if(act==='resumeOpen'){track('resume_open');openScore(id);reviewReturnMaybe();return}if(act==='resumeNew'){track('resume_new');scoreAdd();return}
-    if(act==='scoreClose'){const t=curT();if(t&&SV.undo.length&&snapEd()!==SV.savedSig&&!SV.askedSave){SV.askedSave=true;sheet(`<h2>変更した楽譜をPDFで保存しますか？</h2><p style="margin:0;color:var(--muted);font-size:13px">保存しなくても、変更はこのアプリの中に残ります。あとから「PDF保存」でも書き出せます。</p><div class="foot"><span></span><span class="actions"><button class="btn" data-act="scoreCloseNow">保存せずに閉じる</button><button class="btn primary" data-act="scoreSaveClose">${IC.dl}PDFで保存</button></span></div>`);return}closeScore();return}
-    if(act==='scoreCloseNow'){closeSheet();closeScore();return}
+    if(act==='scoreOpen'){openScore(id||S.queue[S.qi]);return}if(act==='resumeOpen'){track('resume_open');openScore(id);return}if(act==='resumeNew'){track('resume_new');scoreAdd();return}
+    if(act==='scoreClose'){const t=curT();if(t&&SV.undo.length&&snapEd()!==SV.savedSig&&!SV.askedSave){SV.askedSave=true;sheet(`<h2>変更した楽譜をPDFで保存しますか？</h2><p style="margin:0;color:var(--muted);font-size:13px">保存しなくても、変更はこのアプリの中に残ります。あとから「PDF保存」でも書き出せます。</p><div class="foot"><span></span><span class="actions"><button class="btn" data-act="scoreCloseNow">保存せずに閉じる</button><button class="btn primary" data-act="scoreSaveClose">${IC.dl}PDFで保存</button></span></div>`);return}scoreCloseDone();return}
+    if(act==='scoreCloseNow'){closeSheet();scoreCloseDone();return}if(act==='exitReason'){exitReason(a.dataset.k);return}
     if(act==='scoreSaveClose'){closeSheet();exportScore();return}
     if(act==='svEdit'){if(!SV.doc){toast('楽譜PDFを取り込んでから使えます');return}if(SV.edit){setEdit(false);return}setEdit(true);if(SV.tool==='pr')findHeads();return}
     if(act==='svNotes'){if(!SV.doc){toast('楽譜を開いてから使えます');return}if(!SV.edit)setEdit(true);SV.tool='pr';SV.sel=null;setStageTool();renderTools();drawAnnLayer();findHeads();return}
