@@ -145,6 +145,26 @@ def keywords():
                 print('KW page:', name, v['attributes'].get('state'), l['attributes']['locale'], [k['id'] for k in got])
 
 
+# 検索語 → 専用ページ。公開中のページ（choir/singer）は割り当てた時点で表に出るため、検索順位の測定（1/7）と本田さんの了解の後に実行する
+KEYWORDS = {
+    'graduation': ['卒業式', '卒業ソング'],
+    'singer': ['弾き語り', 'カラオケ', 'ギター', 'コード', 'カポ'],
+    'choir': ['声域'],
+}
+
+
+def assign():
+    if ONLY not in KEYWORDS:
+        sys.exit('::error::page を1つ選んでください')
+    page = existing_pages()[PAGES[ONLY][0]]
+    vers = call('GET', f'/appCustomProductPages/{page["id"]}/appCustomProductPageVersions?limit=10')['data']
+    ver = editable_version(page['id']) or next(v for v in vers if v['attributes'].get('state') == 'APPROVED')
+    loc = next(l for l in call('GET', f'/appCustomProductPageVersions/{ver["id"]}/appCustomProductPageLocalizations')['data'] if l['attributes']['locale'] == 'ja')
+    call('POST', f'/appCustomProductPageLocalizations/{loc["id"]}/relationships/searchKeywords',
+         {'data': [{'type': 'appKeywords', 'id': k} for k in KEYWORDS[ONLY]]})
+    keywords()
+
+
 def submit():
     sub = call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
                'relationships': {'app': {'data': {'type': 'apps', 'id': APP_ID}}}}})['data']
@@ -166,4 +186,4 @@ def submit():
 
 
 if __name__ == '__main__':
-    {'create': create, 'submit': submit, 'keywords': keywords}[sys.argv[1]]()
+    {'create': create, 'submit': submit, 'keywords': keywords, 'assign': assign}[sys.argv[1]]()

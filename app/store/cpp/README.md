@@ -12,3 +12,8 @@
 ## 卒業式の合唱（下書き 2026-12-24・未提出）
 画像は `graduation/`、紹介文は `app/scripts/asc-cpp.py` の PAGES。ストアに下書き登録済み（12/25 0:20、ppid=49b70898-1fe3-4719-9a99-4104425a7e8c、未提出）。
 1/8以降、本田さんの了解後に Actions → ASC custom product pages → page: graduation で submit。
+
+### 検索キーワードの割り当て（広告費なしで検索結果に専用ページを出す）
+- step: keywords ＝ 確認だけ、step: assign ＝ 割り当て（対応表は `asc-cpp.py` の KEYWORDS）。
+- 卒業式ページ：卒業式・卒業ソングを割り当て（審査に通るまで表に出ない）。
+- 弾き語り・合唱ページは公開中で、割り当てるとすぐ表に出る。1/7の検索順位の測定後、本田さんの了解を得てから。
