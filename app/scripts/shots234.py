@@ -56,7 +56,7 @@ def shot_parts(W, H, cap):
         cd.text((S(30) + (gut - S(40) - cd.textlength(nm, font=lf)) / 2, cy - S(30)), nm, font=lf, fill=RED)
     y0 = S(680); shadow_paste(im, card, (mx, y0), r=S(48))
     d = ImageDraw.Draw(im); yb = y0 + card.height + S(110)
-    tf = f(SANS_B, S(56)); items = ["合唱", "ピアノ伴奏", "弾き語り"]
+    tf = f(SANS_B, S(56)); items = ["卒業合唱", "ピアノ伴奏", "送別会"] if GRAD else ["合唱", "ピアノ伴奏", "弾き語り"]
     ws = [d.textlength(t, font=tf) + S(90) for t in items]; gap = S(26); x = (W - sum(ws) - gap * 2) / 2
     for t, w_ in zip(items, ws):
         d.rounded_rectangle((x, yb, x + w_, yb + S(130)), S(65), outline=WHITE, width=S(5))
@@ -70,7 +70,7 @@ def shot_share(W, H, cap):
     panel = Image.new("RGB", (pw, ph), (236, 239, 244)); pd = ImageDraw.Draw(panel)
     pd.rectangle((0, 0, pw, S(150)), fill=WHITE)
     pd.text((S(50), S(42)), "‹", font=f(SANS_B, S(64)), fill=INK)
-    pd.text((S(120), S(46)), "合唱団 練習連絡（24）", font=f(SANS_B, S(50)), fill=INK)
+    pd.text((S(120), S(46)), "卒業合唱 練習連絡（32）" if GRAD else "合唱団 練習連絡（24）", font=f(SANS_B, S(50)), fill=INK)
     # my file bubble
     page = cap.crop((40, 40, 2960, 2200)).convert("RGB")
     bw = int(pw * .66); bx = pw - bw - S(40); by = S(220)
@@ -91,9 +91,9 @@ def shot_share(W, H, cap):
             pd.ellipse((S(30), y, S(120), y + S(90)), fill=(190, 196, 206)); pd.text((S(52), y + S(16)), "A", font=f(SANS_B, S(44)), fill=WHITE)
         pd.rounded_rectangle((x, y, x + w_, y + h_), S(55), fill=col); pd.text((x + S(40), y + S(24)), text, font=fnt, fill=tcol)
         return y + h_ + S(36)
-    y = bubble("来週はこのキーで歌います！", True, y, RED, WHITE)
+    y = bubble("本番はこのキーで歌います！" if GRAD else "来週はこのキーで歌います！", True, y, RED, WHITE)
     y = bubble("高いところ、楽になりました！", False, y + S(20), WHITE, INK)
-    y = bubble("アルトの分もありがとう", False, y, WHITE, INK)
+    y = bubble("伴奏の楽譜もそろいました" if GRAD else "アルトの分もありがとう", False, y, WHITE, INK)
     panel = panel.crop((0, 0, pw, min(ph, y + S(30))))
     shadow_paste(im, panel, (px, py), r=S(56))
     d = ImageDraw.Draw(im); yb = py + panel.height + S(110)
@@ -116,6 +116,7 @@ def shot_card(W, H, card):
     return im.convert("RGB")
 
 
+GRAD = "--graduation" in sys.argv  # 卒業式の合唱ページ
 ANDROID = "--android" in sys.argv  # Google Play: no iOS-only wording
 
 

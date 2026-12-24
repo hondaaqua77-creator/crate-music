@@ -8,6 +8,11 @@ on:
         default: create
         type: choice
         options: [create, submit]
+      page:
+        description: '対象ページ'
+        default: graduation
+        type: choice
+        options: [graduation, choir, singer, teacher, all]
 jobs:
   cpp:
     runs-on: ubuntu-latest
@@ -24,4 +29,4 @@ jobs:
       - name: Run
         run: |
           python3 -m pip install --quiet pyjwt cryptography
-          python3 app/scripts/asc-cpp.py ${{ inputs.step }}
+          python3 app/scripts/asc-cpp.py ${{ inputs.step }} ${{ inputs.page }}

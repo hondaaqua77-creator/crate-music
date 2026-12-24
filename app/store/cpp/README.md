@@ -8,3 +8,7 @@
 
 使い方：Instagram・合唱団への紹介・講師向けチラシなど、相手に合わせてリンクを使い分ける。Apple Ads（Advanced）では広告グループごとに割り当てる。
 審査提出：Actions → ASC custom product pages → step: submit
+
+## 卒業式の合唱（下書き 2026-12-24・未提出）
+画像は `graduation/`、紹介文は `app/scripts/asc-cpp.py` の PAGES。ストアには未登録。
+1/8以降、本田さんの了解後に Actions → ASC custom product pages → page: graduation で create → submit。URLは登録後に決まる。

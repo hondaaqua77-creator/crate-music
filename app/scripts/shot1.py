@@ -29,7 +29,10 @@ def card(im, x, y, w, h, r=48):
 HEAD = ("高くて歌えない曲を、", "歌えるキーに。", "楽譜の写真から、音符も調号も書き換え")
 
 
-def render(W, H, before, after, head=HEAD):
+LOWER = ("楽器・カポにも1タップで", ["B♭管", "E♭管", "F管", "カポ"])
+
+
+def render(W, H, before, after, head=HEAD, lower=LOWER):
     k = W / 1320
     im = Image.new("RGBA", (W, H), RED + (255,)); d = ImageDraw.Draw(im)
     S = lambda v: int(v * k)
@@ -64,8 +67,8 @@ def render(W, H, before, after, head=HEAD):
     by = H - S(420)
     # 下の空きに「楽器・カポにも1タップ」：検索されやすい B♭管・E♭管・F管・カポを見せる
     iy = y2 + ch + ((by - (y2 + ch)) - S(260)) / 2
-    ctext(d, iy, "楽器・カポにも1タップで", f(SANS_B, S(60)), WHITE, W)
-    chips = ["B♭管", "E♭管", "F管", "カポ"]; cf = f(SANS_B, S(56)); cg = S(24)
+    ctext(d, iy, lower[0], f(SANS_B, S(60)), WHITE, W)
+    chips = lower[1]; cf = f(SANS_B, S(56)); cg = S(24)
     cws = [d.textlength(t, font=cf) + S(76) for t in chips]; cx = (W - sum(cws) - cg * (len(chips) - 1)) / 2
     for t, w_ in zip(chips, cws):
         d.rounded_rectangle((cx, iy + S(110), cx + w_, iy + S(230)), S(60), fill=WHITE)
@@ -81,20 +84,22 @@ def render(W, H, before, after, head=HEAD):
     return im.convert("RGB")
 
 
-# Custom Product Page variants: python3 shot1.py <before> <after> <out_dir> [choir|singer|teacher]
+# Custom Product Page variants: python3 shot1.py <before> <after> <out_dir> [choir|singer|teacher|graduation]
 VARIANTS = {
     "choir": ("合唱の楽譜を、", "声域に合わせて。", "パート全員分を移調して、PDFでそのまま配れる"),
     "singer": HEAD,
+    "graduation": ("卒業式の合唱、", "高すぎるなら。", "楽譜を撮って、みんなが歌えるキーに書き換え"),
     "teacher": ("生徒の声に、", "すぐ合わせる。", "レッスンの楽譜を撮るだけで、音符も調号も書き換え"),
 }
 
 
 def main():
     b, a, out = sys.argv[1:4]
+    lower = ("歌も伴奏も、まとめて移調", ["ソプラノ", "アルト", "男声", "ピアノ"]) if sys.argv[4:] == ["graduation"] else LOWER
     head = VARIANTS[sys.argv[4]] if len(sys.argv) > 4 else HEAD
     before = Image.open(b).convert("RGB").crop(CROP); after = Image.open(a).convert("RGB").crop(CROP)
     for name, (W, H) in {"phone_6.9inch_1_transpose.png": (1320, 2868), "phone_6.5inch_1_transpose.png": (1284, 2778)}.items():
-        render(W, H, before, after, head).save(os.path.join(out, name), optimize=True)
+        render(W, H, before, after, head, lower).save(os.path.join(out, name), optimize=True)
         print("wrote", name)
 
 

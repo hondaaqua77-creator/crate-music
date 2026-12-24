@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Create / update Custom Product Pages (カスタムプロダクトページ) through the App Store Connect API.
 
-usage: asc-cpp.py create   -> create (or reuse) the 3 pages below, set promo text, upload screenshots
+usage: asc-cpp.py create|submit [choir|singer|graduation|teacher|all]
+       asc-cpp.py create   -> create (or reuse) the 3 pages below, set promo text, upload screenshots
        asc-cpp.py submit   -> submit every page version that is ready for review
 Screenshots come from app/store/cpp/<key>/ (same file naming as app/store/screenshots).
 """
@@ -18,8 +19,11 @@ SETS = {'APP_IPHONE_67': 'phone_6.9inch_', 'APP_IPHONE_65': 'phone_6.5inch_', 'A
 PAGES = {
     'choir': ('合唱向け', '合唱の楽譜を、パートの声域に合わせて移調。写真を撮ってシャープ・フラットを押すだけで、音符も調号も書き直され、PDFで団員にLINEで送れます。無料。'),
     'singer': ('弾き語り向け', '原キーだと高くて歌えない曲も、写真1枚で歌いやすいキーに。シャープ・フラットのボタンで移調して、そのままPDFで保存。カラオケ・弾き語りの練習に。無料。'),
+    'graduation': ('卒業式の合唱', '卒業式・送別会の合唱、原曲のキーが高すぎるときに。楽譜を撮ってボタンを押すだけで、歌も伴奏も、音符も調号もまとめて歌いやすいキーへ。PDFにしてLINEで配れます。無料・登録不要。'),
     'teacher': ('講師向け', '生徒の声に合わせて、レッスン用の楽譜をその場で移調。印刷した楽譜を撮るだけで、音符も調号も書き換え。PDFで生徒に送れます。無料。'),
 }
+
+ONLY = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != 'all' else ''  # 1ページだけ作る・出す
 
 
 def token():
@@ -89,6 +93,8 @@ def editable_version(page_id):
 def create():
     have = existing_pages()
     for key, (name, promo) in PAGES.items():
+        if ONLY and key != ONLY:
+            continue
         if name in have:
             page = have[name]
             print('reuse page', name, page['id'])
@@ -133,6 +139,8 @@ def submit():
                'relationships': {'app': {'data': {'type': 'apps', 'id': APP_ID}}}}})['data']
     n = 0
     for name, page in existing_pages().items():
+        if ONLY and name != PAGES[ONLY][0]:
+            continue
         ver = editable_version(page['id'])
         if not ver:
             continue
