@@ -3286,6 +3286,12 @@ async function overlayPng(jp,items,T,opt){opt=opt||{};const vq=jp.getViewport({s
     else if(it.k==='tx'){const a=M(it.x,it.y);ctx.translate(a[0],a[1]);ctx.rotate(-T*Math.PI/180);ctx.fillStyle=it.c;ctx.font=`700 ${it.s*S0}px ${TXF}`;ctx.textBaseline='top';String(it.v).split('\n').forEach((l,i)=>ctx.fillText(l,0,i*it.s*1.25*S0))}
     ctx.restore()}
   const b=await new Promise(r=>cv.toBlob(r,'image/png'));return new Uint8Array(await b.arrayBuffer())}
+/* 調の表記の置き場所：右上→中央→左上の順に、曲名や作曲者名、音符に重ならない所を選ぶ。返り値は表示上の左・上からの位置 */
+async function labelSpot(jp,T,cb,dw,dh,lw,lh,mx,my){const right=[dw-mx-lw,my];try{
+  const vp=jp.getViewport({scale:1.5,rotation:T}),c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await jp.render({canvasContext:g,viewport:vp}).promise;
+  const a=vp.convertToViewportPoint(cb[0],cb[1]),b=vp.convertToViewportPoint(cb[2],cb[3]),ox=Math.min(a[0],b[0]),oy=Math.min(a[1],b[1]);
+  const ink=([x,y])=>{const X=Math.max(0,Math.round(ox+x*1.5)-3),Y=Math.max(0,Math.round(oy+y*1.5)-1),W=Math.round(lw*1.5)+6,H=Math.round(lh*1.5)+2,d=g.getImageData(X,Y,W,H).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<150)n++;return n/(W*H)};
+  let best=right,bi=1;for(const y of[my,dh*.006])for(const x of[right[0],(dw-lw)/2,mx]){const v=ink([x,y]);if(v<.001)return[x,y];if(v<bi-.002){bi=v;best=[x,y]}}return best}catch(_){return right}}
 async function buildEditedPdf(t,opt){opt=opt||{};const L=await loadPdfLib();const blob=await tx('blobs','readonly',s=>s.get('pdf:'+t.id));const src=await L.PDFDocument.load(await blob.arrayBuffer(),{ignoreEncryption:true});
   const out=await L.PDFDocument.create();const e=scEd(t);/* opt.pages：書き出すページ（並べ替え後の0始まり番号）。自分のパートだけ送るとき用 */const IX=(opt.pages&&opt.pages.length?opt.pages:e.order.map((_,i)=>i)).filter(i=>i>=0&&i<e.order.length);const pages=await out.copyPages(src,IX.map(i=>e.order[i]-1));
   for(let i=0;i<IX.length;i++){const o=e.order[IX[i]],pg=pages[i];out.addPage(pg);const jp=await SV.doc.getPage(o),vpI=jp.getViewport({scale:1}),r=(((e.rot[o]||0)%360)+360)%360,T=((jp.rotate||0)+r)%360;
@@ -3298,7 +3304,8 @@ async function buildEditedPdf(t,opt){opt=opt||{};const L=await loadPdfLib();cons
     if(i===0&&opt.keyLabel){const txt=tpLabel(t);if(txt){/* 見えている範囲（トリミング後）の右上の余白に、ページの向きに合わせて置く */const lp=await labelPng(txt),im=await out.embedPng(lp.buf),cb=pg.getCropBox(),X0=cb.x,Y0=cb.y,X1=cb.x+cb.width,Y1=cb.y+cb.height,dw=(T%180)?cb.height:cb.width,dh=(T%180)?cb.width:cb.height,
         lh=Math.max(9,Math.min(15,dh*.017)),lw=lh*lp.w/lp.h,mx=dw*.045,my=dh*.022;
       /* 表示上の右上の角から (mx,my) 内側。回転 T（時計回り）ぶんを戻して元のページの座標にする */
-      let x,y,rot=T;if(T===0){x=X1-mx-lw;y=Y1-my-lh}else if(T===90){x=X0+my+lh;y=Y1-mx-lw}else if(T===180){x=X0+mx+lw;y=Y0+my+lh}else{x=X1-my-lh;y=Y0+mx+lw}
+      const[dx,dy]=await labelSpot(jp,T,[X0,Y0,X1,Y1],dw,dh,lw,lh,mx,my);
+      let x,y,rot=T;if(T===0){x=X0+dx;y=Y1-dy-lh}else if(T===90){x=X0+dy+lh;y=Y0+dx}else if(T===180){x=X1-dx;y=Y0+dy+lh}else{x=X1-dy-lh;y=Y1-dx}
       pg.drawImage(im,{x,y,width:lw,height:lh,rotate:L.degrees(rot)})}}
   }
   return out.save()}
@@ -3485,7 +3492,7 @@ function exportScore(){const t=curT();if(!t||!SV.doc)return;if(tpBusy)return;if(
    <div class="fields"><label class="full">ファイル名<input id="pdfName" value="${esc(def)}" autocomplete="off"></label>${scPages(t)>1?`<label class="full">書き出すページ<input id="pdfPages" placeholder="すべて（自分のパートだけなら 例：1-3, 5）" inputmode="text" autocomplete="off"></label>`:''}</div>
    <div class="pdfsum"><div><b>${scPages(t)}</b><span>ページ</span></div><div><b>${nAnn}</b><span>書き込み・音符</span></div><div><b>${Object.values(e.rot).filter(Boolean).length+Object.keys(e.crop).length}</b><span>回転・トリミング</span></div></div>
    <label class="sv-auto"><input type="checkbox" id="pdfAnn" checked><span>書き込み・音符・白塗りを含める</span></label>
-   ${tpLabel(t)?`<label class="sv-auto"><input type="checkbox" id="pdfKey" checked><span>1ページ目の右上に調を書き入れる：<b>${esc(tpLabel(t))}</b></span></label>`:''}
+   ${tpLabel(t)?`<label class="sv-auto"><input type="checkbox" id="pdfKey" checked><span>1ページ目の上に調を書き入れる：<b>${esc(tpLabel(t))}</b></span></label>`:''}
    ${Pro.on?'':'<p class="muted" style="margin:0;font-size:12px">無料版では、最後のページの下に小さく「CRATEで移調」と入ります（広告なし版では入りません）。</p>'}
    <p class="muted" id="pdfMsg" style="margin:0;font-size:12.5px;white-space:pre-line">PDFを準備しています…</p>
    <div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">閉じる</button><button class="btn" id="pdfShare" hidden>${IC.share}送る</button><button class="btn primary" id="pdfGo" disabled>${IC.dl}保存する</button></span></div>`,root=>{
