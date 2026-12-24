@@ -134,6 +134,17 @@ def create():
         print(f'  page={name} url={page["attributes"].get("url")} version_state={ver["attributes"].get("state")}')
 
 
+def keywords():
+    """読むだけ：割り当てられる検索キーワードと、各ページの今の割り当てを表示"""
+    ks = call('GET', f'/apps/{APP_ID}/searchKeywords?filter%5Blocale%5D=ja&filter%5Bplatform%5D=IOS&limit=200')['data']
+    print('KW available:', [k['id'] for k in ks], ks[:1])
+    for name, page in existing_pages().items():
+        for v in call('GET', f'/appCustomProductPages/{page["id"]}/appCustomProductPageVersions?limit=10')['data']:
+            for l in call('GET', f'/appCustomProductPageVersions/{v["id"]}/appCustomProductPageLocalizations')['data']:
+                got = call('GET', f'/appCustomProductPageLocalizations/{l["id"]}/searchKeywords?limit=200')['data']
+                print('KW page:', name, v['attributes'].get('state'), l['attributes']['locale'], [k['id'] for k in got])
+
+
 def submit():
     sub = call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
                'relationships': {'app': {'data': {'type': 'apps', 'id': APP_ID}}}}})['data']
@@ -155,4 +166,4 @@ def submit():
 
 
 if __name__ == '__main__':
-    {'create': create, 'submit': submit}[sys.argv[1]]()
+    {'create': create, 'submit': submit, 'keywords': keywords}[sys.argv[1]]()

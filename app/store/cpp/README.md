@@ -10,5 +10,5 @@
 審査提出：Actions → ASC custom product pages → step: submit
 
 ## 卒業式の合唱（下書き 2026-12-24・未提出）
-画像は `graduation/`、紹介文は `app/scripts/asc-cpp.py` の PAGES。ストアには未登録。
-1/8以降、本田さんの了解後に Actions → ASC custom product pages → page: graduation で create → submit。URLは登録後に決まる。
+画像は `graduation/`、紹介文は `app/scripts/asc-cpp.py` の PAGES。ストアに下書き登録済み（12/25 0:20、ppid=49b70898-1fe3-4719-9a99-4104425a7e8c、未提出）。
+1/8以降、本田さんの了解後に Actions → ASC custom product pages → page: graduation で submit。

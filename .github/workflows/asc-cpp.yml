@@ -7,7 +7,7 @@ on:
         description: 'create = ページ作成・スクショ登録 / submit = 審査提出'
         default: create
         type: choice
-        options: [create, submit]
+        options: [create, submit, keywords]
       page:
         description: '対象ページ'
         default: graduation
