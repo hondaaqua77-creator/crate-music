@@ -63,6 +63,8 @@ P={
 '09pfchord':('D','4/4','1/8',[(G,["[FAd]2[FAd]2 [GBe]2[Ace]2|[Adf]4 [GBe]4|[FAd]2^GA B2c2|d8|[DFA]2[DFA]2[EGB]2[EGc]2|[FAd]2 fe d2 cB|[EGc]4 [EAc]4|[DFAd]8|]"]),(F,["D,A,F,A, G,B,A,C|D,A,F,A, E,B,G,B,|D,A,F,A, E,B,A,^G,|[D,A,]8|D,A,F,A, G,B,A,C|B,,F,D,F, G,,D,B,,D,|A,,E,C,E, A,,2G,,2|[D,,D,]8|]"])]),
 '10pf16':('Bb','4/4','1/16',[(G,["[DFB]4 [DFB]2[EAc]2 [FBd]4 [FBd]4|[EGB]2A2G2F2 [DF]8|dcBA GABc d4 [Bf]4|[Ace]8 [Bdf]8|[GBe]4 [GBe]2[FBd]2 [EAc]4 [DFB]4|[EGc]2[EGc]2[DFB]2[DFB]2 [CEA]8|FGAB cdef d4 c4|[DFB]16|]"]),(F,["[B,,F,]8 [B,,B,]8|[E,G,]8 [B,,F,]8|G,,4D,4 G,4B,4|[F,,F,]8 [B,,F,]8|[E,G,]8 [F,A,]4 [B,,F,]4|[E,G,]8 [F,,F,]8|[F,A,]8 [F,,F,]8|[B,,F,]16|]"])]),
 }
+P['11accmel']=('G','4/4','1/8',[(G,["G2^G2 A2_B2|=B2c2 ^c2d2|^d2e2 =f2^f2|g8|_B2A2 ^G2A2|=f2e2 _e2d2|^cd^de =fe_ed|G8|^A2B2 =c2^c2|_e2d2 ^G2=G2|c^cd^d e2=f2|G8|]"])])
+P['12accpf']=('Eb','4/4','1/8',[(G,["[G=Be]2[Gce]2 [^FAd]2[GBd]2|[=EGc]4 [FAc]4|=A2B2 =B2c2|[G=Bd]8|[_GBe]2[FBd]2 [=EBc]2[FAc]2|e=ed_d c2=B2|[^Fc]4 [G=B]4|[EGc]8|]"]),(F,["G,,2G,2 =A,2B,2|C,2C2 F,2F2|^F,2G,2 G,2_A,2|[G,,G,]8|_G,2F,2 C,2F,2|=B,,2C,2 _D,2=D,2|=A,,2D,2 G,,2G,2|[C,,C,]8|]"])])
 tk=verovio.toolkit();tk.setResourcePath('/tmp/vv/verovio/data')
 tk.setOptions({'pageWidth':2100,'pageHeight':2970,'scale':50,'adjustPageHeight':False,'inputFrom':'musicxml','svgViewBox':True,'footer':'none','header':'none','breaks':'encoded'})
 for k,(K,M,L,s) in P.items():

@@ -2610,6 +2610,13 @@ function hOpen(bin,w,h,k){const er=new Uint8Array(w*h),out=new Uint8Array(w*h);
 /* 戻り値：表示座標（ページ全体、回転後）での符頭リスト */
 /* 写真の調号：♯はファドソレラミシ、♭はシミラレソドファの順で決まった高さに並ぶ。その場所に♯・♭の形があるかを濃さの似かたで照合する（ぼけて線がとぎれていても読める） */
 function ksGlyph(t,sp){const W=Math.round(sp*1.3)|1,H=Math.round(sp*3.8),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.translate(W/2,sp*2.2);drawGlyph(g,{t,c:'#000'},sp);const d=g.getImageData(0,0,W,H).data,a=new Float32Array(W*H);for(let i=0;i<W*H;i++)a[i]=255-d[i*4];return{W,H,oy:sp*2.2,a:boxBlur(a,W,H,1)}}
+/* 臨時記号の照合用の型。印刷譜の寸法（五線の間隔＝1）に合わせた細めの形。[左,右] は比べる横の範囲 */
+const ACC_W={sh:[-.5,.5],fl:[-.5,.42],na:[-.42,.42]};
+function accGlyph(t,sp){const[l,rr]=ACC_W[t],W=Math.round(sp*(rr-l)),H=Math.round(sp*3.8),oy=sp*2.1,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.translate(-l*sp,oy);g.strokeStyle='#000';const ln=(a,b,x,y,q)=>{g.lineWidth=q*sp;g.beginPath();g.moveTo(a*sp,b*sp);g.lineTo(x*sp,y*sp);g.stroke()};
+  if(t==='sh'){ln(-.19,-1.32,-.19,1.36,.1);ln(.19,-1.42,.19,1.25,.1);ln(-.42,-.4,.42,-.65,.33);ln(-.42,.64,.42,.39,.33)}
+  else if(t==='na'){ln(-.27,-1.38,-.27,.7,.1);ln(.27,-.7,.27,1.38,.1);ln(-.27,-.44,.27,-.58,.32);ln(-.27,.6,.27,.46,.32)}
+  else{ln(-.35,-1.85,-.35,.66,.1);g.lineWidth=.19*sp;g.beginPath();g.moveTo(-.34*sp,-.2*sp);g.bezierCurveTo(.1*sp,-.75*sp,.6*sp,-.4*sp,.2*sp,.1*sp);g.quadraticCurveTo(0,.35*sp,-.34*sp,.58*sp);g.stroke()}
+  const d=g.getImageData(0,0,W,H).data,a=new Float32Array(W*H);for(let i=0;i<W*H;i++)a[i]=255-d[i*4];return{W,H,oy,ox:-l*sp,a:boxBlur(a,W,H,1)}}
 function ksMatch(S,lum,w,h,clef,force){const sp=S.sp,sh=clef==='bass'?2:0,PS={sh:[0,3,-1,2,5,1,4],fl:[4,1,5,2,6,3,7]},T={sh:ksGlyph('sh',sp),fl:ksGlyph('fl',sp)},lt=(S.th||2)*.5+1.5;
   const at=(t,k,X)=>{const G=T[t],y0=Math.round(S.top+(PS[t][k]+sh)*sp/2-G.oy),x0=Math.round(X-G.W/2);if(x0<0||x0+G.W>=w||y0<0||y0+G.H>=h)return 0;let n=0,a=0,b=0,aa=0,bb=0,ab=0;for(let y=0;y<G.H;y++){const Y=y0+y;let on=false;for(let j=0;j<5;j++)if(Math.abs(Y-(S.top+j*sp))<=lt){on=true;break}if(on)continue;for(let x=0;x<G.W;x++){const u=G.a[y*G.W+x],v=255-lum(x0+x,Y);n++;a+=u;b+=v;aa+=u*u;bb+=v*v;ab+=u*v}}
     const va=aa-a*a/n,vb=bb-b*b/n;return vb/n<60?0:(ab-a*b/n)/Math.sqrt(va*vb)};
@@ -2620,10 +2627,11 @@ function ksMatch(S,lum,w,h,clef,force){const sp=S.sp,sh=clef==='bass'?2:0,PS={sh
   let R={sig:0,q:.3,runs:[]};for(const t of['sh','fl']){let m=best(t,0,S.x0+sp*2.8,S.x0+sp*6.2);const L=[];while(m.v>=(L.length?.45:.6)&&L.length<7){L.push(m);if(L.length>=7)break;m=best(t,L.length,m.x+sp*.62,m.x+sp*1.35)}
     if(L.length){const q=L[0].v+(L.length>1?.05*(L.length-1):0);if(q>R.q)R={sig:t==='sh'?L.length:-L.length,q,runs:L.map(m=>run(m,t))}}}
   return R}
+const ACC_MIN=.6;
 async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${SV.o}|${g.r}`;SV.heads=SV.heads||{};if(SV.heads[key])return SV.heads[key];{const st0=await detectStaves();if(st0.length)SV.lastSp=st0.reduce((a,b)=>a+b.sp,0)/st0.length}
   const page=await SV.doc.getPage(SV.o),F=fullRect(g),sc=Math.min(8,Math.max(2.6,16/Math.max(.5,(SV.lastSp||7))),(isMobile()?2600:3000)/Math.max(F.w,F.h));const r=await renderPageCanvas(page,g,sc,F);try{await r.task.promise}catch(_){return[]}
   await new Promise(r=>setTimeout(r,0));const skT=skewOf(),cv0=flattenPhoto(r.cv),cvH=skT?shearCanvas(cv0,skT):cv0;const w=cvH.width,h=cvH.height,d=cvH.getContext('2d').getImageData(0,0,w,h).data,ink=new Uint8Array(w*h);
-  for(let i=0;i<w*h;i++)ink[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)<170?1:0;
+  /* 写真は取り込み時に紙を白くしてあるので、薄い符尾や五線も拾えるよう基準をゆるめる */const iTh=curT()&&curT().score&&curT().score.photo?212:170;for(let i=0;i<w*h;i++)ink[i]=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)<iTh?1:0;
   const staves=(await detectStaves()).map(s=>({top:s.top*sc,sp:s.sp*sc,th:(s.th||.8)*sc}));if(!staves.length)return SV.heads[key]=[];
   const clean=ink.slice();
   for(const s of staves)for(let j=0;j<5;j++){const yc=Math.round(s.top+j*s.sp),hh=Math.ceil(s.th/2)+1;for(let x=0;x<w;x++){const up=yc-hh-2,dn=yc+hh+2;if((up<0||!ink[up*w+x])&&(dn>=h||!ink[dn*w+x]))for(let y=Math.max(0,yc-hh);y<=Math.min(h-1,yc+hh);y++)clean[y*w+x]=0}}
@@ -2647,7 +2655,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
   /* 縦に厚い所（玉）だけ残す：タイの中ほどや連桁など、縦に薄い横長の部分を切り離す */
   const th2=new Uint8Array(w*h),V=Math.round(sp*.55);for(let x=0;x<w;x++){let y=0;while(y<h){if(!ho[y*w+x]){y++;continue}let e=y;while(e<h&&ho[e*w+x])e++;if(e-y>=V)for(let k=y;k<e;k++)th2[k*w+x]=1;y=e}}
   const comps=labelCC(hOpen(th2,w,h,Math.max(1,Math.round(sp*.15))),w,h);const heads=[];
-  const vrun=(x,y0,dir)=>{let n=0,y=y0;while(y>=0&&y<h&&clean[y*w+x]){n++;y+=dir}return n};
+  const vrun=(x,y0,dir)=>{let n=0,y=y0;if(isPh){/* 写真は細い符尾がとぎれるので、短いとぎれを許す */let g=0,m=0;while(y>=0&&y<h&&g<=Math.max(2,sp*.2)){m++;if(clean[y*w+x]){n=m;g=0}else g++;y+=dir}return n}while(y>=0&&y<h&&clean[y*w+x]){n++;y+=dir}return n};
   /* 写真：紙の端の影や「{」ではなく、五線が続いて伸び始める所を段の左端とする */
   const isPh=!!(curT()&&curT().score&&curT().score.photo),lineStart=S=>{const N=Math.round(S.sp*3),X=[];for(let j=0;j<5;j++){const y=Math.round(S.top+j*S.sp),dk=x=>{let m=255;for(let k=-1;k<=1;k++){const i=((y+k)*w+x)*4;m=Math.min(m,d[i]*.3+d[i+1]*.59+d[i+2]*.11)}return m<215?1:0};let c=0;const q=new Uint8Array(w);for(let x=0;x<w;x++){q[x]=dk(x);c+=q[x];if(x>=N)c-=q[x-N];if(x>=N&&c>=N*.86){let a=x-N+1;while(a<x&&!(q[a]&&q[a+1]&&q[a+2]))a++;X.push(a);break}}}return X.length>=3?X.sort((a,b)=>a-b)[X.length>>1]:null};
   /* 各段の始まり（ト音記号・調号）の終わり位置：記号の後の、何もない縦の隙間までを除外する */
@@ -2691,7 +2699,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
        /* 小節線そのもの（二重線を含む）は飛ばす */let i0=0;while(i0<raw.length&&raw[i0].b-raw[i0].a+1<=sp*.4&&vlen(raw[i0].a).n>=sp*3.6&&raw[i0].a-bx<sp*1.2)i0++;
        const rs=[];let last=i0?raw[i0-1].b+1:bx+1;for(let i=i0;i<raw.length;i++){const r=raw[i],gap=r.a-last,wd=r.b-r.a+1;if(rs.length>=7||gap>sp*(rs.length?.75:1.2)||wd<sp*.3||wd>sp*.95||vlen(r.a+((wd/2)|0)).n>sp*3.4)break;rs.push(r);last=r.b+1}
        if(rs.length){const nx=raw[raw.indexOf(rs[rs.length-1])+1];/* 次の記号との間が狭いなら、音符に付いた臨時記号なので調号ではない */if(nx&&nx.a-rs[rs.length-1].b<sp*.55)continue;s0.kc.push({bx,runs:rs,sig:sigOf(rs)})}}}}
-  if(isPh){const lum=(x,y)=>{const i=(y*w+x)*4;return d[i]*.3+d[i+1]*.59+d[i+2]*.11},M=staves.map(S=>{if(S.ks)return ksMatch(S,lum,w,h,S.ks.clef);/* 音部記号を見分けられなかった段：両方の並びで試し、はっきり合う方 */let b=null;for(const c of['treble','bass']){const m=ksMatch(S,lum,w,h,c);if(m.sig&&(!b||m.q>b.q)){b=m;b.c=c}}if(b)S.ks={ce:-1,runs:[],clef:b.c};return b}),V={};for(const m of M)if(m)V[m.sig]=(V[m.sig]||0)+m.q;const top=Object.entries(V).sort((a,b)=>b[1]-a[1])[0];
+  if(isPh){const lum=(x,y)=>{const i=(y*w+x)*4;return d[i]*.3+d[i+1]*.59+d[i+2]*.11},M=staves.map(S=>{if(S.ks)return ksMatch(S,lum,w,h,S.ks.clef);/* 音部記号を見分けられなかった段：両方の並びで試し、はっきり合う方 */let b=null;for(const c of['treble','bass']){const m=ksMatch(S,lum,w,h,c);if(m.sig&&(!b||m.q>b.q)){b=m;b.c=c}}if(b)S.ks={ce:-1,runs:[],clef:b.c};return b}),V={};for(const m of M)if(m)V[m.sig]=(V[m.sig]||0)+m.q;/* 1段だけの弱い一致では決めない（調号がないのに♯1つと読むのを防ぐ） */if(M.length>1)for(const k of Object.keys(V))if(+k&&M.filter(m=>m&&m.sig===+k).length<2&&V[k]<.7)delete V[k];const top=Object.entries(V).sort((a,b)=>b[1]-a[1])[0];
     if(top){const sg=+top[0];staves.forEach((S,i)=>{const m=M[i];if(!m)return;/* 段ごとの読みが多数と違うときは、多数の調号とみなす（場所は同じ並びの段から借りる） */let runs=m.runs;if(m.sig!==sg){const j=M.findIndex((q,k)=>q&&q.sig===sg&&q.runs.length&&staves[k].ks.clef===S.ks.clef);runs=sg&&ksMatch(S,lum,w,h,S.ks.clef,sg)||(sg&&j>=0?M[j].runs.map(r=>({...r,a:r.a-staves[j].x0+S.x0,b:r.b-staves[j].x0+S.x0})):[])}
       S.kSig=sg;S.ks.runs=runs;if(runs.length)S.sigEnd=Math.max(S.sigEnd||0,runs[runs.length-1].b+2)});if(window.__SV)SV._ks=M.map(m=>m&&[m.sig,+m.q.toFixed(2)])}}
   /* 傾き補正した座標 → ページの座標に戻す */
@@ -2725,6 +2733,14 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     else{if(strokes<2)return null;const third=Math.max(1,Math.round((best.b-best.a+1)/3)),ext=(x0,x1)=>{let t=1e9,u=-1;for(let x=x0;x<=x1;x++)for(let y=best.e;y<=best.f;y++)if(clean[y*w+x]){if(y<t)t=y;if(y>u)u=y}return[t,u]};
       const L=ext(best.a,best.a+third-1),Rr=ext(best.b-third+1,best.b);kind=(Rr[0]-L[0]>sp*.2&&Rr[1]-L[1]>sp*.2)?'na':'sh'}
     return{kind,x0:best.a,x1:best.b,y0:best.e,y1:best.f}};
+  /* 臨時記号を形の似かたで探す（ぼけた写真や、線がとぎれて上の方法で読めない ♮ など）。五線のある行は比べない */
+  const accT={};const accTpl=(c,st)=>{const q=Math.round(st.sp*2)/2,T=accT[q]||(accT[q]={sh:accGlyph('sh',q),fl:accGlyph('fl',q),na:accGlyph('na',q)}),lt=(st.th||stInk||2)*.5+1.5,cy=st.top+Math.round((c.cy-st.top)/(st.sp/2))*st.sp/2;let m=null;const R={};
+    const A=Math.max(st.sigEnd||0,c.x0-st.sp*2.7),B=c.x0-st.sp*.2;
+    for(const t of['sh','fl','na']){const G=T[t];let bv=0,bx=0;for(let X=Math.round(A);X<=B;X++){const x0=Math.round(X-G.ox);if(x0<0||x0+G.W>=w)continue;for(const dy of[-2,-1,0,1,2]){const y0=Math.round(cy-G.oy)+dy;if(y0<0||y0+G.H>=h)continue;let n=0,a=0,b=0,aa=0,bb=0,ab=0;
+          for(let y=0;y<G.H;y++){const Y=y0+y;let on=false;for(let j=0;j<5;j++)if(Math.abs(Y-(st.top+j*st.sp))<=lt){on=true;break}if(on)continue;for(let x=0;x<G.W;x++){const u=G.a[y*G.W+x],i=(Y*w+x0+x)*4,v=255-(d[i]*.3+d[i+1]*.59+d[i+2]*.11);n++;a+=u;b+=v;aa+=u*u;bb+=v*v;ab+=u*v}}
+          const va=aa-a*a/n,vb=bb-b*b/n;if(vb/n<60)continue;const v=(ab-a*b/n)/Math.sqrt(va*vb);if(v>bv){bv=v;bx=X}}}
+      R[t]=bv;if(!m||bv>m.v)m={kind:t,v:bv,x:bx}}
+    c._av=R;if(!m||m.v<ACC_MIN)return null;const e=m.kind==='sh'?[1.45,1.45]:m.kind==='fl'?[2,.65]:[1.5,1.5];return{kind:m.kind,v:m.v,x0:Math.round(m.x-st.sp*.58),x1:Math.round(m.x+st.sp*.58),y0:Math.round(cy-e[0]*st.sp),y1:Math.round(cy+e[1]*st.sp)}};
   const analyze=(c0,loose)=>{let c=c0;
     /* タイやスラーがつながって横に長いときは、玉の部分（縦に厚い列）だけに絞る */
     if(c.x1-c.x0+1>sp*1.6){const W0=c.x1-c.x0+1,col=new Array(W0).fill(0);for(let x=c.x0;x<=c.x1;x++)for(let y=c.y0;y<=c.y1;y++)col[x-c.x0]+=fl[y*w+x];const mx=Math.max(...col);
@@ -2801,7 +2817,8 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
    TM={Tf,ncc,TW,TH,hw,hh};const hits=[];for(const st of staves){const xs=Math.max(hw+1,Math.round((st.sigEnd||st.x0||0)+sp*.3));for(let ps=-5;ps<=13;ps++){const Y0=Math.round(st.top+ps*st.sp/2);if(Y0-hh-2<0||Y0+hh+2>=h)continue;
      for(let X=xs;X<w-hw-1;X+=2)for(const[T,kind]of[[Tf,'f'],[Th,'h']]){if(!T)continue;let v=ncc(T,X,Y0);if(v<.55)continue;let bx=X,by=Y0;for(const[dx,dy]of[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1]]){const u=ncc(T,X+dx,Y0+dy);if(u>v){v=u;bx=X+dx;by=Y0+dy}}if(v>=(kind==='f'?.82:.88))hits.push({x:bx,y:by,v,kind,st})}}}
    hits.sort((a,b)=>b.v-a.v);const acc=[];for(const p of hits){if(acc.some(q=>Math.abs(q.x-p.x)<sp*.8&&Math.abs(q.y-p.y)<sp*.7))continue;if(heads.some(q=>Math.abs(q.x*sc-p.x)<sp*.8&&Math.abs(q.y*sc-p.y)<sp*.7))continue;acc.push(p)}
-   for(const p of acc){const c={x0:p.x-hw,x1:p.x+hw,y0:p.y-hh,y1:p.y+hh,cx:p.x,cy:p.y,cnt:TW*TH};let hd=analyze(c,true);
+   /* 符尾は玉のすぐ横にあるので、枠は玉の実際の大きさにする（広いと符尾や連桁を見つけられない） */const hx=Math.round(sp*.64),hy=Math.round(sp*.48);
+   for(const p of acc){const c={x0:p.x-hx,x1:p.x+hx,y0:p.y-hy,y1:p.y+hy,cx:p.x,cy:p.y,cnt:TW*TH};let hd=analyze(c,true);
      if(!hd){const st=p.st,ps=Math.round((p.y-st.top)/(st.sp/2));const pd=Math.max(2,Math.round(sp*.2));hd={x:p.x/sc,y:(st.top+ps*st.sp/2)/sc,ps,sp:st.sp/sc,t:p.kind==='h'?'h':'q',d:false,sd:null,ly:[],box:{x:(p.x-hw-pd)/sc,y:(p.y-hh-pd)/sc,w:(TW+2*pd)/sc,h:(TH+2*pd)/sc}}}
      else if(p.kind==='h'&&hd.t==='q')hd.t='h';else if(p.kind==='f'&&hd.t==='w')hd.t='q';
      hd.tm=1;hd.v=+p.v.toFixed(3);heads.push(hd)}}
@@ -2810,6 +2827,15 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
         if(n>sp*.95){if(++skip>stemw+3)break;continue}if(n<sp*.28)break;skip=0;T.push(n);yc=(a+b)/2;if(T.length>sp*8)break}}
       if(T.length<sp*2.1)return false;T.sort((p,q)=>p-q);const lo=T[Math.floor(T.length*.12)],hi=T[Math.floor(T.length*.88)];return hi<=Math.max(lo*1.4,lo+2)};
    for(let i=heads.length-1;i>=0;i--)if(isBeam(heads[i]))heads.splice(i,1)}
+  /* 臨時記号の読み足し：上の方法で見つからなかった玉について、形の照合で探す。種類がはっきり違うときは照合を優先 */
+  for(const hd of heads){const st=staves[hd.sti];if(!st||hd._no)continue;const c={x0:hd.x*sc-st.sp*.64,cy:hd.y*sc},q=accTpl(c,st);hd._av=c._av;if(!q||(hd.acc&&!(q.v>=.7&&q.kind!==hd.acc)))continue;
+    /* はっきり記号の形なら、記号の上に誤って付いた玉の方を除く */if(q.v>=.75)for(const o of heads)if(o!==hd&&Math.abs(o.x*sc-(q.x0+q.x1)/2)<st.sp*.45&&Math.abs(o.y-hd.y)<hd.sp*1.3&&!o._no)o._no=1;
+    /* その場所に別の玉があれば、記号ではない */if(heads.some(o=>o!==hd&&!o._no&&Math.abs(o.y-hd.y)<hd.sp*1.3&&Math.abs(o.x*sc-(q.x0+q.x1)/2)<st.sp*.8))continue;
+    hd.acc=q.kind;hd._accb=q;const b=hd.box,x0=Math.min(b.x,(q.x0-1)/sc),y0=Math.min(b.y,(q.y0-1)/sc),x1=b.x+b.w,y1=Math.max(b.y+b.h,(q.y1+1)/sc);hd.box={x:x0,y:y0,w:x1-x0,h:y1-y0}}
+  for(let i=heads.length-1;i>=0;i--)if(heads[i]._no)heads.splice(i,1);
+  /* 和音で、1つの記号が2つの玉に付いてしまったとき：形がいちばん合う玉だけに残す */
+  {const L=heads.filter(o=>o.acc&&o._accb),mid=o=>(o._accb.x0+o._accb.x1)/2,sco=o=>(o._av&&o._av[o.acc])||0;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!a.acc||!b.acc||a.acc!==b.acc||a.sti!==b.sti||Math.abs(a.x-b.x)>a.sp*1.5||Math.abs(mid(a)-mid(b))>a.sp*sc*.45||Math.abs(a.y-b.y)>a.sp*1.7)continue;
+     const p=sco(a),q=sco(b);if(Math.max(p,q)<.6||Math.abs(p-q)<.15)continue;const z=p<q?a:b,b0=z._box0;z.acc=null;z._accb=null;if(b0){const x1=z.box.x+z.box.w,y1=z.box.y+z.box.h;z.box={x:b0.x0/sc,y:b0.y0/sc,w:x1-b0.x0/sc,h:Math.max(b0.y1/sc,y1)-b0.y0/sc}}}}
   /* 旗の先などを玉と間違えたもの：別の音符の符尾・旗の範囲の中にあり、和音のように縦に並んでいないものは除く */
   {const bad=new Set();for(const hd of heads)for(const o of heads){if(o===hd||!o.sd)continue;const B=o.box;if(hd.x>B.x&&hd.x<B.x+B.w&&hd.y>B.y&&hd.y<B.y+B.h&&Math.abs(hd.x-o.x)>o.sp*.25&&Math.hypot(hd.x-o.x,hd.y-o.y)>o.sp*.8&&(!hd.sd||hd._sx==null||Math.abs(hd._sx-o._sx)<=Math.max(3,sp*.15))){bad.add(hd);break}}
    for(let i=heads.length-1;i>=0;i--)if(bad.has(heads[i]))heads.splice(i,1)}
