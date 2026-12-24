@@ -2799,7 +2799,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
       /* 写真：付点は必ず線と線の間に付く。線の上の点は、とぎれた五線のかけら */if(isPh&&(t==='16'||t==='32'))dot=false;if(dot&&isPh){const yd=(ya+yb)/2;let q=9e9;for(let j=0;j<5;j++)q=Math.min(q,Math.abs(yd-(st.top+j*st.sp)));if(q<st.sp*.24||s<sp*sp*.05||yb-ya+1<sp*.26||xb-xa+1<sp*.26)dot=false}}
     const ps=Math.round((c.cy-st.top)/(st.sp/2))||0;if(ps<-12||ps>15)return null;
     // 消去範囲：符頭＋符尾＋旗（表示座標）
-    const pd=Math.max(2,Math.round(sp*.2));let bx0=c.x0-pd,bx1=c.x1+pd,by0=c.y0-pd,by1=c.y1+pd;if(best&&best.bm){const B=best.bm;if(best.d==='u'){by0=Math.min(by0,B.y+B.th+1);bx1=Math.max(bx1,best.x+stemw+2)}else{by1=Math.max(by1,B.y-B.th-1);bx0=Math.min(bx0,best.x-2);bx1=Math.max(bx1,best.x+stemw+2)}}
+    const pd=isPh?Math.max(3,Math.round(sp*.36)):Math.max(2,Math.round(sp*.2));let bx0=c.x0-pd,bx1=c.x1+pd,by0=c.y0-pd,by1=c.y1+pd;if(best&&best.bm){const B=best.bm;if(best.d==='u'){by0=Math.min(by0,B.y+B.th+1);bx1=Math.max(bx1,best.x+stemw+2)}else{by1=Math.max(by1,B.y-B.th-1);bx0=Math.min(bx0,best.x-2);bx1=Math.max(bx1,best.x+stemw+2)}}
     else if(best){if(best.d==='u'){by0=Math.min(by0,c.cy-hh+1-best.n-2);bx1=Math.max(bx1,best.x+((t==='8'||t==='16'||t==='32')?sp*1.4:stemw+2))}else{by1=Math.max(by1,c.cy+hh-1+best.n+2);bx0=Math.min(bx0,best.x-2);bx1=Math.max(bx1,best.x+((t==='8'||t==='16'||t==='32')?sp*1.2:stemw+2))}}
     if(dot)bx1=Math.max(bx1,c.cx+hw+sp*1.1);
     const acc=accAt(c),box0={x0:bx0,y0:by0,y1:by1};if(acc){bx0=Math.min(bx0,acc.x0-2);by0=Math.min(by0,acc.y0-1);by1=Math.max(by1,acc.y1+1)}
