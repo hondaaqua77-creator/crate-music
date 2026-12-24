@@ -86,7 +86,7 @@ def render(W, H, before, after, head=HEAD, lower=LOWER):
 
 # Custom Product Page variants: python3 shot1.py <before> <after> <out_dir> [choir|singer|teacher|graduation]
 VARIANTS = {
-    "choir": ("合唱の楽譜を、", "声域に合わせて。", "パート全員分を移調して、PDFでそのまま配れる"),
+    "choir": ("合唱の楽譜を、", "声域に合わせて。", "歌も伴奏も、同じ幅でまとめて移調"),
     "singer": HEAD,
     "graduation": ("卒業式の合唱、", "高すぎるなら。", "楽譜を撮って、みんなが歌えるキーに書き換え"),
     "teacher": ("生徒の声に、", "すぐ合わせる。", "レッスンの楽譜を撮るだけで、音符も調号も書き換え"),

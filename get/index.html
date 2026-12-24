@@ -1,14 +1,15 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CRATE - 楽譜読み取り・移調・キー変更</title><meta name="description" content="楽譜を撮るだけで好きなキーに移調。iPhone・iPad・Androidで使えます。">
-<meta property="og:title" content="CRATE - 楽譜読み取り・移調・キー変更"><meta property="og:description" content="楽譜を撮るだけで好きなキーに移調。サブスクなし・登録不要。"><meta property="og:image" content="https://hondaaqua77-creator.github.io/crate-music/icons/icon-512.png">
+<meta property="og:title" content="CRATE - 楽譜読み取り・移調・キー変更"><meta property="og:description" content="楽譜を撮るだけで好きなキーに移調。サブスクなし・登録不要。"><meta property="og:image" content="https://hondaaqua77-creator.github.io/crate-music/icons/og.png">
 <link rel="stylesheet" href="../support/style.css"><style>.b{display:block;text-align:center;padding:14px;border-radius:12px;margin:12px 0;font-weight:700;border:1.5px solid var(--accent)}.p{background:var(--accent);color:#fff}</style>
 <script>(function(){var q=new URLSearchParams(location.search),s=(q.get('s')||'link').replace(/[^a-z0-9_-]/gi,'').slice(0,20),u=navigator.userAgent;
 var A='https://play.google.com/store/apps/details?id=com.hondaatsushi.crate&referrer='+encodeURIComponent('utm_source='+s+'&utm_medium=web'),I='https://apps.apple.com/jp/app/id6830933661';
+/* 相手に合わせた専用ストアページ */var P={choir:'9c91a266-25b9-4abf-8495-e19d22ac661a',singer:'eec984dd-0b4f-4e0d-8e8e-82cfa578ae38',teacher:'759a9730-8970-48da-a1b1-74d15cb7c7dc'};if(P.hasOwnProperty(s))I+='?ppid='+P[s];
 window.CR={A:A,I:I};if(/Android/i.test(u))location.replace(A);else if(/iPhone|iPad|iPod|Macintosh.*Mobile/i.test(u)||(navigator.maxTouchPoints>1&&/Macintosh/.test(u)))location.replace(I)})()</script></head>
 <body><main><header><img src="../icons/icon-192.png" alt=""><b>CRATE</b></header>
 <h1>楽譜を撮るだけで、好きなキーに</h1><p>写真やPDFの楽譜を読み取り、移調して元の見た目のままPDFで送れます。サブスクなし・登録不要。</p>
 <a class="b p" id="ia" href="https://apps.apple.com/jp/app/id6830933661">App Store（iPhone・iPad）</a>
 <a class="b" id="aa" href="https://play.google.com/store/apps/details?id=com.hondaatsushi.crate">Google Play（Android）</a>
 <a class="b" href="../">ブラウザで試す</a>
-<script>document.getElementById('aa').href=CR.A</script>
+<script>document.getElementById('aa').href=CR.A;document.getElementById('ia').href=CR.I</script>
 <p class="muted">CRATE - 楽譜読み取り・移調・キー変更　／　運営：本田 純</p></main></body></html>
