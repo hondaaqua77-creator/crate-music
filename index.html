@@ -2294,15 +2294,15 @@ async function detectStaves(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${
     const L2=(x,r)=>{if(r<0||r>=h)return 0;const i=(r*w+x)*4;return 255-(d[i]*.3+d[i+1]*.59+d[i+2]*.11)},prof=new Array(2*half+1).fill(0);
     const P=prof.map(()=>[]);for(const x of cols){let br=y,bv=-1;for(let r=y-2;r<=y+2;r++){const v=L2(x,r);if(v>bv){bv=v;br=r}}for(let k=-half;k<=half;k++)P[k+half].push(L2(x,br+k))}
     for(let k=0;k<prof.length;k++){const A=P[k].sort((p,q)=>p-q);prof[k]=A[Math.floor(A.length*.75)]}
-    const bg=Math.min(prof[0],prof[prof.length-1]),pk=Math.max(...prof)-bg;if(pk<20)return null;const mass=prof.reduce((a,v)=>a+Math.max(0,v-bg),0);return{th:mass/pk,lum:255-pk}});
+    const bg=Math.min(prof[0],prof[prof.length-1]),pk=Math.max(...prof)-bg;if(pk<20)return null;const mass=prof.reduce((a,v)=>a+Math.max(0,v-bg),0);/* きれいなPDFの細い線は、画素の境目にかかって薄く見えるだけ。インクの量そのものを太さとし、黒で描く */if(!photo&&pk>=155)return{th:mass/255,lum:0};return{th:mass/pk,lum:255-pk}});
   const st=[];for(let i=0;i+4<lines.length;){const L=lines.slice(i,i+5),df=[1,2,3,4].map(j=>L[j]-L[j-1]),m=df.reduce((a,b)=>a+b)/4;
     if(m>2&&df.every(v=>Math.abs(v-m)<m*.25)){const K=ink.slice(i,i+5).filter(Boolean),thI=K.length?K.reduce((a,v)=>a+v.th,0)/K.length:ths.slice(i,i+5).reduce((a,b)=>a+b)/5,lum=K.length?Math.round(K.reduce((a,v)=>a+v.lum,0)/K.length):26;
-      /* にじんだ灰色の線は、インク量を保ったまま細く濃くして元の見た目に近づける */const blur=lum>40;st.push({top:L[0]/sc,sp:m/sc,th:Math.max(.25,thI/sc*(blur?.7:1)),lum,x0:0,x1:w/sc});i+=5}else i++}
+      /* にじんだ灰色の線は、インク量を保ったまま細く濃くして元の見た目に近づける */const blur=lum>40;st.push({top:L[0]/sc,sp:m/sc,th:Math.max(.25,thI/sc*(blur?.7:1)),lum,hp:.5/sc,x0:0,x1:w/sc});i+=5}else i++}
   /* 最後の段が短い（1〜2小節だけ）ときは線が短いので、見つかった段と同じ間隔の5本線をもう一度探す */
   if(st.length){const ex=y=>st.some(s=>y>=(s.top-2*s.sp)*sc&&y<=(s.top+6*s.sp)*sc),M=st.map(s=>s.sp).sort((a,b)=>a-b)[st.length>>1]*sc,l2=[];
     for(let y=0;y<h;y++){if(rows[y]>w*.06&&!ex(y)){let y2=y;while(y2+1<h&&rows[y2+1]>w*.06)y2++;if(y2-y+1<=M*.4)l2.push((y+y2)/2);y=y2}}
     for(let i=0;i+4<l2.length;){const L=l2.slice(i,i+5),df=[1,2,3,4].map(j=>L[j]-L[j-1]),m=df.reduce((a,b)=>a+b)/4;
-      if(Math.abs(m-M)<M*.15&&df.every(v=>Math.abs(v-m)<m*.2)){const ref=st[0];st.push({top:L[0]/sc,sp:m/sc,th:ref.th,lum:ref.lum,x0:0,x1:w/sc});i+=5}else i++}
+      if(Math.abs(m-M)<M*.15&&df.every(v=>Math.abs(v-m)<m*.2)){const ref=st[0];st.push({top:L[0]/sc,sp:m/sc,th:ref.th,lum:ref.lum,hp:.5/sc,x0:0,x1:w/sc});i+=5}else i++}
     st.sort((a,b)=>a.top-b.top)}
   /* 写真：紙の反りやにじみで線が太く測られるので、あちこちで1本の縦の太さを測った中央値を使う */
   if(photo)for(const s of st){const R=[],S=s.sp*sc;for(let j=0;j<5;j++)for(let x=Math.round(w*.08);x<w*.92;x+=5){const y0=Math.round((s.top+j*s.sp)*sc);let bv=170,by=-1;for(let y=Math.max(0,y0-3);y<=Math.min(h-1,y0+3);y++){const i=(y*w+x)*4,v=d[i]*.3+d[i+1]*.59+d[i+2]*.11;if(v<bv){bv=v;by=y}}if(by<0)continue;let m=0;for(let y=by-Math.round(S*.4);y<=by+S*.4;y++){if(y<0||y>=h)continue;const i=(y*w+x)*4;m+=255-(d[i]*.3+d[i+1]*.59+d[i+2]*.11)}const q=m/235;if(q<S*.3)R.push(q)}if(R.length>20){R.sort((a,b)=>a-b);s.th=Math.max(.25,Math.min(s.th,R[R.length>>1]/sc));s.lum=30}}
@@ -2331,11 +2331,11 @@ function moveItem(it,orig,dX,dY){const g=SV.g,mv=(x,y)=>{const q=rotPt(g.r,g.W,g
   else if(it.k==='nt'){const st=Math.round(dY/(orig.sp/2));const q=mv(orig.x,orig.y);const q2=(()=>{const a=rotPt(g.r,g.W,g.H,orig.x,orig.y),b=unrotPt(g.r,g.W,g.H,a[0]+dX,a[1]+st*orig.sp/2);return[+b[0].toFixed(1),+b[1].toFixed(1)]})();it.x=q2[0];it.y=q2[1];if(orig.ps!=null)it.ps=orig.ps+st}
   else{const q=mv(orig.x,orig.y);it.x=q[0];it.y=q[1]}}
 /* 切り取り・白塗りの下にある五線を描き直す／切り取った部分から五線を取り除く */
-function staffSegsFor(D,staves){const out=[];let th=.8,lum=null;for(const s of staves)for(let j=0;j<5;j++){const y=s.top+j*s.sp;if(y>=D.y-.5&&y<=D.y+D.h+.5){out.push([D.x,y,D.x+D.w,y]);th=s.th||th;if(s.lum!=null)lum=s.lum}}return{segs:out,th,lum}}
+function staffSegsFor(D,staves){const out=[];let th=.8,lum=null;for(const s of staves)for(let j=0;j<5;j++){const y=s.top+j*s.sp+(s.hp||0);if(y>=D.y-.5&&y<=D.y+D.h+.5){out.push([D.x,y,D.x+D.w,y]);th=s.th||th;if(s.lum!=null)lum=s.lum}}return{segs:out,th,lum}}
 function attachStaff(it,D0,ly){const g=SV.g,st=(SV.staves||{})[`${SV.o}|${g.r}`]||[];const xc=D0.x+D0.w/2,dy=toDesk(xc,0)-0,D={...D0,y:D0.y+dy};const r=staffSegsFor(D,st);if(!r.segs.length)return;for(const sg of r.segs){sg[1]-=dy;sg[3]-=dy}
   if(ly&&ly.length)for(const sg of r.segs){const m=ly.find(([e])=>Math.abs(e-sg[1])<.6);if(m&&Math.abs(m[1]-m[0])<1.5){sg[1]=sg[3]=m[1]}}
   {const ex=.4;for(const sg of r.segs){sg[0]-=ex;sg[2]+=ex}}
-  it.sl=r.segs.map(([x1,y1,x2,y2])=>{const a=unrotPt(g.r,g.W,g.H,x1,y1),b=unrotPt(g.r,g.W,g.H,x2,y2);return[+a[0].toFixed(1),+a[1].toFixed(1),+b[0].toFixed(1),+b[1].toFixed(1)]});it.th=+r.th.toFixed(2);if(r.lum!=null&&r.lum>40)it.lc=r.lum}
+  it.sl=r.segs.map(([x1,y1,x2,y2])=>{const a=unrotPt(g.r,g.W,g.H,x1,y1),b=unrotPt(g.r,g.W,g.H,x2,y2);return[+a[0].toFixed(2),+a[1].toFixed(2),+b[0].toFixed(2),+b[1].toFixed(2)]});it.th=+r.th.toFixed(2);if(r.lum!=null&&(r.lum>40||r.lum===0))it.lc=r.lum}
 /* 測った明るさは線のふちのにじみを含むので、実際の線の芯はもっと濃い */const staffCol=it=>{if(it.lc==null)return'#1a1a1a';const v=Math.round(Math.min(60,it.lc*.4));return`rgb(${v},${v},${v})`};
 function drawStaffSegs(ctx,it,map,unit){if(!it.sl)return;ctx.save();ctx.strokeStyle=staffCol(it);/* 細い線を半透明にすると元の五線より薄く見えるので、太さ1以上・不透明で描く */const lw=(it.th||.8)*unit;ctx.lineWidth=Math.max(1,lw*1.1);ctx.lineCap='butt';ctx.beginPath();for(const[x1,y1,x2,y2]of it.sl){const a=map(x1,y1),b=map(x2,y2);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1])}ctx.stroke();ctx.restore()}
 function fillSnap(ctx,B){const x=Math.floor(B.x),y=Math.floor(B.y);ctx.fillRect(x,y,Math.ceil(B.x+B.w)-x,Math.ceil(B.y+B.h)-y)}
@@ -2812,8 +2812,8 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     /* 白塗りの左右で五線の実際の高さを測る（スキャンの傾き対策） */
     const ly=[];for(let j=0;j<5;j++){const ye=st.top+j*st.sp;if(ye<by0-1||ye>by1+1)continue;const r=Math.max(2,Math.round(st.sp*.3)),acc=new Array(2*r+1).fill(0);
       for(const[xa,xb]of[[Math.round(bx0-sp*1.5),Math.round(bx0)-1],[Math.round(bx1)+1,Math.round(bx1+sp*1.5)]])for(let x=Math.max(0,xa);x<=Math.min(w-1,xb);x++)for(let k=-r;k<=r;k++){const y=Math.round(ye)+k;if(y<0||y>=h)continue;const i=(y*w+x)*4;acc[k+r]+=255-(d[i]*.3+d[i+1]*.59+d[i+2]*.11)}
-      let sw=0,sy=0;const mx=Math.max(...acc);if(mx>0){for(let k=0;k<acc.length;k++)if(acc[k]>mx*.5){sw+=acc[k];sy+=acc[k]*(k-r)}ly.push([ye/sc,(Math.round(ye)+sy/sw)/sc])}}
-    return({...(disp?{ns:1}:{}),acc:acc?acc.kind:null,_accb:acc,_box0:box0,_sc:sc,sti:staves.indexOf(st),clef:(st.ks&&st.ks.clef)||'treble',_cl:c._cl,_sx:best?best.x:null,_c:[c.cx,c.cy,fill],ly,x:c.cx/sc,y:(st.top+ps*st.sp/2)/sc,ps,sp:st.sp/sc,t,d:dot,sd:best?best.d:null,...(best&&best.bm?{bm:{x:best.bm.x/sc,y:best.bm.y/sc}}:{}),box:{x:bx0/sc,y:by0/sc,w:(bx1-bx0)/sc,h:(by1-by0)/sc}})};
+      let sw=0,sy=0;const mx=Math.max(...acc);if(mx>0){for(let k=0;k<acc.length;k++)if(acc[k]>mx*.5){sw+=acc[k];sy+=acc[k]*(k-r)}ly.push([ye/sc,(Math.round(ye)+sy/sw+.5)/sc])/* 画素の番号→画素の中心（+0.5） */}}
+    return({...(disp?{ns:1}:{}),acc:acc?acc.kind:null,_accb:acc,_box0:box0,_sc:sc,sti:staves.indexOf(st),clef:(st.ks&&st.ks.clef)||'treble',_cl:c._cl,_sx:best?best.x:null,_c:[c.cx,c.cy,fill],ly,x:c.cx/sc,y:(st.top+ps*st.sp/2+.5)/sc,ps,sp:st.sp/sc,t,d:dot,sd:best?best.d:null,...(best&&best.bm?{bm:{x:best.bm.x/sc,y:best.bm.y/sc}}:{}),box:{x:bx0/sc,y:by0/sc,w:(bx1-bx0)/sc,h:(by1-by0)/sc}})};
   /* 上下に重なった2つの玉（3度の和音・二重唱）は、一番細い行で上下に分ける */
   /* くっついた玉を分ける：縦に長ければ一番細い行で、横に長ければ一番細い列で（最大3段まで） */
   const part=(c,x0,x1,y0,y1)=>{let n=0,sx=0,sy=0,a=1e9,b=-1,e=1e9,f=-1;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(ho[y*w+x]){n++;sx+=x;sy+=y;if(x<a)a=x;if(x>b)b=x;if(y<e)e=y;if(y>f)f=y}return n?{x0:a,x1:b,y0:e,y1:f,cnt:n,cx:sx/n,cy:sy/n,cut:1}:null};
@@ -2854,7 +2854,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
    hits.sort((a,b)=>b.v-a.v);const acc=[];for(const p of hits){if(acc.some(q=>Math.abs(q.x-p.x)<sp*.8&&Math.abs(q.y-p.y)<sp*.7))continue;if(heads.some(q=>Math.abs(q.x*sc-p.x)<sp*.8&&Math.abs(q.y*sc-p.y)<sp*.7))continue;acc.push(p)}
    /* 符尾は玉のすぐ横にあるので、枠は玉の実際の大きさにする（広いと符尾や連桁を見つけられない） */const hx=Math.round(sp*.64),hy=Math.round(sp*.48);
    for(const p of acc){const c={x0:p.x-hx,x1:p.x+hx,y0:p.y-hy,y1:p.y+hy,cx:p.x,cy:p.y,cnt:TW*TH};let hd=analyze(c,true);
-     if(!hd){const st=p.st,ps=Math.round((p.y-st.top)/(st.sp/2));const pd=Math.max(2,Math.round(sp*.2));hd={x:p.x/sc,y:(st.top+ps*st.sp/2)/sc,ps,sp:st.sp/sc,t:p.kind==='h'?'h':'q',d:false,sd:null,ly:[],box:{x:(p.x-hw-pd)/sc,y:(p.y-hh-pd)/sc,w:(TW+2*pd)/sc,h:(TH+2*pd)/sc}}}
+     if(!hd){const st=p.st,ps=Math.round((p.y-st.top)/(st.sp/2));const pd=Math.max(2,Math.round(sp*.2));hd={x:p.x/sc,y:(st.top+ps*st.sp/2+.5)/sc,ps,sp:st.sp/sc,t:p.kind==='h'?'h':'q',d:false,sd:null,ly:[],box:{x:(p.x-hw-pd)/sc,y:(p.y-hh-pd)/sc,w:(TW+2*pd)/sc,h:(TH+2*pd)/sc}}}
      else if(p.kind==='h'&&hd.t==='q')hd.t='h';else if(p.kind==='f'&&hd.t==='w')hd.t='q';
      hd.tm=1;hd.v=+p.v.toFixed(3);heads.push(hd)}}
   /* 斜めの短い連桁を玉と間違えたもの：玉と違い、太さがほぼ同じまま横に長く続く。隣の本物の音符を消してしまう前に除く */
@@ -3272,7 +3272,7 @@ function pgChange(fn){const t=curT();if(!t)return;pushUndo(snapEd());const e=scE
   const sc=$('#layer .sheet');const top=sc?sc.scrollTop:0;pagesSheet();const s2=$('#layer .sheet');if(s2)s2.scrollTop=top;gotoPage(SV.page)}
 /* PDF書き出し */
 let PDFLib=null;function loadPdfLib(){if(PDFLib)return Promise.resolve(PDFLib);return new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/pdf-lib.min.js';s.onload=()=>{PDFLib=window.PDFLib;res(PDFLib)};s.onerror=rej;document.head.appendChild(s)})}
-async function overlayPng(jp,items,T,opt){opt=opt||{};const vq=jp.getViewport({scale:1}),S0=Math.min(6,Math.max(2.5,2200/Math.max(vq.width,vq.height))),vp0=jp.getViewport({scale:S0,rotation:0}),vpI=jp.getViewport({scale:1});const cv=document.createElement('canvas');cv.width=Math.ceil(vp0.width);cv.height=Math.ceil(vp0.height);const ctx=cv.getContext('2d');
+async function overlayPng(jp,items,T,opt){opt=opt||{};const vq=jp.getViewport({scale:1}),/* 印刷しても音符のふちがなめらかに見えるように約300dpi（長辺3400画素） */S0=Math.min(6,Math.max(2.5,3400/Math.max(vq.width,vq.height))),vp0=jp.getViewport({scale:S0,rotation:0}),vpI=jp.getViewport({scale:1});const cv=document.createElement('canvas');cv.width=Math.ceil(vp0.width);cv.height=Math.ceil(vp0.height);const ctx=cv.getContext('2d');
   const M=(x,y)=>{const p=vpI.convertToPdfPoint(x,y);return vp0.convertToViewportPoint(p[0],p[1])};
   let src=null;if(items.some(i=>i.k==='mv')){src=document.createElement('canvas');src.width=cv.width;src.height=cv.height;const sg=src.getContext('2d');sg.fillStyle='#fff';sg.fillRect(0,0,src.width,src.height);await jp.render({canvasContext:sg,viewport:vp0}).promise}
   const box=(x,y,w,h)=>{const a=M(x,y),b=M(x+w,y+h);return{x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(a[0]-b[0]),h:Math.abs(a[1]-b[1])}};
