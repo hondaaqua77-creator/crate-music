@@ -2226,7 +2226,7 @@ function drawGlyph(ctx,it,s){const t=it.t,c=it.c||'#14161B';ctx.fillStyle=c;ctx.
     if(t==='w'){ctx.ellipse(0,0,.78*s,.5*s,0,0,Math.PI*2);ctx.ellipse(0,0,.36*s,.26*s,-.9,0,Math.PI*2);ctx.fill('evenodd')}
     else if(t==='h'){ctx.ellipse(0,0,.64*s,.44*s,-.4,0,Math.PI*2);ctx.ellipse(0,0,.5*s,.2*s,-.55,0,Math.PI*2);ctx.fill('evenodd')}
     else{ctx.ellipse(0,0,.64*s,.44*s,-.4,0,Math.PI*2);ctx.fill()}
-    if(t!=='w'){const bv=it.bmv,up=bv?(bv[1]<0):stemDir(it)==='u',beam=!!bv,sx=up?.58:-.58,ey=beam?(Math.abs(bv[1])<1?(up?-1:1):bv[1]):up?-3.4:3.4;ln(sx,up?-.15:.15,sx,ey,.12);
+    if(t!=='w'&&!it.ns){const bv=it.bmv,up=bv?(bv[1]<0):stemDir(it)==='u',beam=!!bv,sx=up?.58:-.58,ey=beam?(Math.abs(bv[1])<1?(up?-1:1):bv[1]):up?-3.4:3.4;ln(sx,up?-.15:.15,sx,ey,.12);
       const nf=beam?0:t==='8'?1:t==='16'?2:t==='32'?3:0;for(let f=0;f<nf;f++){const y0=ey+(up?f*.85:-f*.85)*1,d=up?1:-1;ctx.beginPath();ctx.moveTo(sx*s,y0*s);
         ctx.bezierCurveTo((sx+.1)*s,(y0+d*.9)*s,(sx+1.25)*s,(y0+d*1.2)*s,(sx+.85)*s,(y0+d*2.5)*s);ctx.bezierCurveTo((sx+1.0)*s,(y0+d*1.55)*s,(sx+.35)*s,(y0+d*1.3)*s,sx*s,(y0+d*1.15)*s);ctx.closePath();ctx.fill()}}
     if(it.ac!=null){const sym=it.ac>0?'sh':it.ac<0?'fl':'na',cnt=Math.abs(it.ac)||1;for(let q=0;q<cnt;q++){ctx.save();ctx.translate((-1.55-q*.75)*s,0);drawGlyph(ctx,{t:sym,c},s);ctx.restore()}ctx.fillStyle=c;ctx.strokeStyle=c}
@@ -2772,6 +2772,8 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     const hw=wd/2,hh=hg/2;let best=null;
     for(let x=Math.floor(c.cx+hw-stemw-2);x<=Math.ceil(c.cx+hw+sp*.3);x++){if(x<0||x>=w)continue;const n=vrun(x,Math.round(c.cy-hh)+1,-1);if(n>sp*1.8&&(!best||n>best.n))best={d:'u',n,x}}
     for(let x=Math.floor(c.cx-hw-sp*.3);x<=Math.ceil(c.cx-hw+stemw+2);x++){if(x<0||x>=w)continue;const n=vrun(x,Math.round(c.cy+hh)-1,1);if(n>sp*1.8&&(!best||n>best.n))best={d:'d',n,x}}
+    /* 2度の和音：符尾の向きから、符尾の反対側に置かれた玉かどうかが決まる。反対側の玉は符尾を描かない */
+    let disp=false;if(c0.sec&&c0.sec.dir){const Z=c0.sec,nrm=(Z.side==='L')===(Z.dir==='u'),n=Z.dir==='u'?vrun(Z.x,Math.round(c.cy-hh)+1,-1):vrun(Z.x,Math.round(c.cy+hh)-1,1);best={d:Z.dir,n:Math.max(n,sp*1.9),x:Z.x};disp=!nrm}
     {const ps0=Math.round((c.cy-st.top)/(st.sp/2));if(!loose&&!best&&(ps0<-3||ps0>11))return null}
     if(!best&&!loose){const r=wd/hg;if(r<1.1||r>2.2||hg>sp*1.3||fill>=.5)return null}
     /* 玉は楕円なので四隅が空く：四隅が埋まっているもの（連桁の切れ端・休符など）は除く */
@@ -2802,12 +2804,13 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     const pd=isPh?Math.max(3,Math.round(sp*.36)):Math.max(2,Math.round(sp*.2));let bx0=c.x0-pd,bx1=c.x1+pd,by0=c.y0-pd,by1=c.y1+pd;if(best&&best.bm){const B=best.bm;if(best.d==='u'){by0=Math.min(by0,B.y+B.th+1);bx1=Math.max(bx1,best.x+stemw+2)}else{by1=Math.max(by1,B.y-B.th-1);bx0=Math.min(bx0,best.x-2);bx1=Math.max(bx1,best.x+stemw+2)}}
     else if(best){if(best.d==='u'){by0=Math.min(by0,c.cy-hh+1-best.n-2);bx1=Math.max(bx1,best.x+((t==='8'||t==='16'||t==='32')?sp*1.4:stemw+2))}else{by1=Math.max(by1,c.cy+hh-1+best.n+2);bx0=Math.min(bx0,best.x-2);bx1=Math.max(bx1,best.x+((t==='8'||t==='16'||t==='32')?sp*1.2:stemw+2))}}
     if(dot)bx1=Math.max(bx1,c.cx+hw+sp*1.1);
+    if(disp){t=fill<.5?'h':'q';bx0=c.x0-pd;bx1=c.x1+pd;by0=c.y0-pd;by1=c.y1+pd;best=null}
     const acc=accAt(c),box0={x0:bx0,y0:by0,y1:by1};if(acc){bx0=Math.min(bx0,acc.x0-2);by0=Math.min(by0,acc.y0-1);by1=Math.max(by1,acc.y1+1)}
     /* 白塗りの左右で五線の実際の高さを測る（スキャンの傾き対策） */
     const ly=[];for(let j=0;j<5;j++){const ye=st.top+j*st.sp;if(ye<by0-1||ye>by1+1)continue;const r=Math.max(2,Math.round(st.sp*.3)),acc=new Array(2*r+1).fill(0);
       for(const[xa,xb]of[[Math.round(bx0-sp*1.5),Math.round(bx0)-1],[Math.round(bx1)+1,Math.round(bx1+sp*1.5)]])for(let x=Math.max(0,xa);x<=Math.min(w-1,xb);x++)for(let k=-r;k<=r;k++){const y=Math.round(ye)+k;if(y<0||y>=h)continue;const i=(y*w+x)*4;acc[k+r]+=255-(d[i]*.3+d[i+1]*.59+d[i+2]*.11)}
       let sw=0,sy=0;const mx=Math.max(...acc);if(mx>0){for(let k=0;k<acc.length;k++)if(acc[k]>mx*.5){sw+=acc[k];sy+=acc[k]*(k-r)}ly.push([ye/sc,(Math.round(ye)+sy/sw)/sc])}}
-    return({acc:acc?acc.kind:null,_accb:acc,_box0:box0,_sc:sc,sti:staves.indexOf(st),clef:(st.ks&&st.ks.clef)||'treble',_cl:c._cl,_sx:best?best.x:null,_c:[c.cx,c.cy,fill],ly,x:c.cx/sc,y:(st.top+ps*st.sp/2)/sc,ps,sp:st.sp/sc,t,d:dot,sd:best?best.d:null,...(best&&best.bm?{bm:{x:best.bm.x/sc,y:best.bm.y/sc}}:{}),box:{x:bx0/sc,y:by0/sc,w:(bx1-bx0)/sc,h:(by1-by0)/sc}})};
+    return({...(disp?{ns:1}:{}),acc:acc?acc.kind:null,_accb:acc,_box0:box0,_sc:sc,sti:staves.indexOf(st),clef:(st.ks&&st.ks.clef)||'treble',_cl:c._cl,_sx:best?best.x:null,_c:[c.cx,c.cy,fill],ly,x:c.cx/sc,y:(st.top+ps*st.sp/2)/sc,ps,sp:st.sp/sc,t,d:dot,sd:best?best.d:null,...(best&&best.bm?{bm:{x:best.bm.x/sc,y:best.bm.y/sc}}:{}),box:{x:bx0/sc,y:by0/sc,w:(bx1-bx0)/sc,h:(by1-by0)/sc}})};
   /* 上下に重なった2つの玉（3度の和音・二重唱）は、一番細い行で上下に分ける */
   /* くっついた玉を分ける：縦に長ければ一番細い行で、横に長ければ一番細い列で（最大3段まで） */
   const part=(c,x0,x1,y0,y1)=>{let n=0,sx=0,sy=0,a=1e9,b=-1,e=1e9,f=-1;for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(ho[y*w+x]){n++;sx+=x;sy+=y;if(x<a)a=x;if(x>b)b=x;if(y<e)e=y;if(y>f)f=y}return n?{x0:a,x1:b,y0:e,y1:f,cnt:n,cx:sx/n,cy:sy/n,cut:1}:null};
@@ -2821,7 +2824,21 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
       const lo=Math.round(wd*.3),hi=Math.round(wd*.7);let cut=-1,mn=1e9;for(let k=lo;k<=hi;k++)if(cols[k]<mn){mn=cols[k];cut=k}
       if(cut>=0&&mn<=Math.max(...cols)*.75){return[part(c,c.x0,c.x0+cut,c.y0,c.y1),part(c,c.x0+cut+1,c.x1,c.y0,c.y1)].filter(Boolean).flatMap(q=>split(q,dep+1))}}
     return[c]};
-  for(const c0 of comps)for(const c of split(c0)){const hd=analyze(c,false);if(hd)heads.push(hd)}
+  /* 隣り合う音（2度）の和音：玉が符尾をはさんで左右にずれ、つながって1つのかたまりに見える。真ん中（符尾の位置）で左右に分け、それぞれを上下に分ける */
+  /* 片側の列を上から順に見て、五線の高さ（半間隔きざみ）に合う玉を拾う */
+  const column=(c,side,m)=>{const xc=side==='L'?c.x0+sp*.59:c.x1-sp*.59,mid=(c.y0+c.y1)/2,st=staves.reduce((b,q)=>Math.abs(mid-(q.top+2*q.sp))<Math.abs(mid-(b.top+2*b.sp))?q:b),out=[],cov=y=>{let n=0,q=0;for(let yy=-Math.round(sp*.4);yy<=sp*.4;yy++)for(let xx=-Math.round(sp*.5);xx<=sp*.5;xx++){const u=xx/(sp*.5),v=yy/(sp*.4);/* 右上がりの楕円 */if((u*.92-v*-.0)*(u*.92)+v*v>1||(u*v>.25))continue;const X=Math.round(xc)+xx,Y=Math.round(y)+yy;if(X<0||X>=w||Y<0||Y>=h)continue;q++;n+=ho[Y*w+X]}return q?n/q:0};
+    const p0=Math.round((c.y0+sp*.45-st.top)/(st.sp/2))-1,p1=Math.round((c.y1-sp*.45-st.top)/(st.sp/2))+1;let k=p0;while(k<=p1){const v=cov(st.top+k*st.sp/2);if(v>=.86&&v>=cov(st.top+(k+1)*st.sp/2)-.02){const y=st.top+k*st.sp/2,z=part(c,side==='L'?c.x0:m+1,side==='L'?m:c.x1,Math.max(c.y0,Math.round(y-sp*.5)),Math.min(c.y1,Math.round(y+sp*.5)));if(z){z.cy=y;z.y0=Math.round(y-sp*.48);z.y1=Math.round(y+sp*.48);z.x0=side==='L'?c.x0:Math.round(c.x1-sp*1.18);z.x1=side==='L'?Math.round(c.x0+sp*1.18):c.x1;z.cx=xc;out.push(z)}k+=2}else k++}return out};
+  const splitSec=c=>{const hg=c.y1-c.y0+1,wd=c.x1-c.x0+1;if(wd<1.85*sp||wd>2.75*sp||hg<1.2*sp||hg>5.6*sp)return null;const m=Math.round((c.x0+c.x1)/2),L=part(c,c.x0,m,c.y0,c.y1),R=part(c,m+1,c.x1,c.y0,c.y1);if(!L||!R)return null;
+    for(const q of[L,R])if(q.x1-q.x0+1<sp*.85||q.y1-q.y0+1<sp*.75||q.cnt<.3*(q.x1-q.x0+1)*(q.y1-q.y0+1))return null;
+    /* 符尾が上下どちらへ出ているか：かたまりの外まで伸びた線の先に、別の玉がない方が本当の先 */
+    let U={n:0},D={n:0};for(let x=m-Math.round(sp*.25);x<=m+Math.round(sp*.25);x++){let a=vrun(x,c.y0+2,-1);if(a>U.n)U={n:a,x};a=vrun(x,c.y1-2,1);if(a>D.n)D={n:a,x}}
+    const head=(x,y)=>{let n=0,q=0;for(let yy=-Math.round(sp*.45);yy<=sp*.45;yy++)for(let xx=-Math.round(sp*1.1);xx<=sp*1.1;xx++){const Y=Math.round(y)+yy,X=x+xx;if(Y<0||Y>=h||X<0||X>=w)continue;q++;n+=ho[Y*w+X]}return n>q*.22};
+    const uo=U.n>sp*1.8,dO=D.n>sp*1.8,uh=uo&&head(U.x,c.y0-U.n+sp*.45),dh=dO&&head(D.x,c.y1+D.n-sp*.45);let dir=null,x=m;if(uo&&dO)dir=uh&&!dh?'d':dh&&!uh?'u':U.n>=D.n?'u':'d';else if(uo)dir='u';else if(dO)dir='d';x=dir==='u'?U.x:dir==='d'?D.x:m;
+    const out=[];for(const[side,q]of[['L',L],['R',R]])for(const z of column(c,side,m)){z.cut=1;z.sec={side,dir,x};out.push(z)}
+    /* 音符のすぐ左の ♯♭♮ を、和音の片割れと間違えない */for(const z of out)if(z.sec.side==='R'){const st=staves.reduce((b,q)=>Math.abs(z.cy-(q.top+2*q.sp))<Math.abs(z.cy-(b.top+2*b.sp))?q:b),q=accTpl({x0:z.cx-sp*.6,cy:z.cy},st);if(q&&q.v>=.74)return null}
+    return out};
+  for(const c0 of comps){const S=splitSec(c0);if(S){const H=S.map(c=>[c.sec.side,analyze(c,false)]).filter(q=>q[1]);if(H.some(a=>a[0]==='L'&&H.some(b=>b[0]==='R'&&Math.abs(a[1].ps-b[1].ps)===1))){for(const q of H)heads.push(q[1]);continue}}
+    for(const c of split(c0)){const hd=analyze(c,false);if(hd)heads.push(hd)}}
   if(window.__SV){window.__SV._dbg={st:staves.map(s=>[Math.round(s.top/sc),+(s.sp/sc).toFixed(2),s.sigEnd?Math.round(s.sigEnd/sc):0]),sc,w,h,M:{clean,fl,ho,th2},sp:sp/sc,comps:comps.map(c=>[Math.round(c.cx/sc),Math.round(c.cy/sc),+((c.x1-c.x0+1)/sp).toFixed(2),+((c.y1-c.y0+1)/sp).toFixed(2),+(c.cnt/((c.x1-c.x0+1)*(c.y1-c.y0+1))).toFixed(2)])}}
   /* テンプレート照合：見つかった黒い玉の平均の形で、五線の各高さを横に探して、取りこぼした玉を拾う（重なった二重唱・つながった玉など） */
   let TM=null;{const TW=Math.round(sp*1.5)|1,TH=Math.round(sp*1.05)|1,hw=TW>>1,hh=TH>>1,lum=i=>255-(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);
@@ -2856,8 +2873,12 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
       const X0=Math.round(hd.x*sc-W/2),Y0=Math.round(hd.y*sc-H/2),lt=(st.th||2)*.5+1;let bv=0;for(let ey=-2;ey<=2;ey++)for(let ex=-3;ex<=3;ex++){let n=0,a=0,b=0,aa=0,bb=0,ab=0;for(let y=0;y<H;y++){const Y=Y0+ey+y;if(Y<0||Y>=h)continue;let on=false;for(let j=0;j<5;j++)if(Math.abs(Y-(st.top+j*st.sp))<=lt){on=true;break}if(on)continue;for(let x=0;x<W;x++){const X=X0+ex+x;if(X<0||X>=w)continue;/* 符尾の通る左右の端は比べない */if(hd.t==='h'&&Math.abs(x-W/2)>q*.72)continue;const u=T[y*W+x],i=(Y*w+X)*4,v=255-(d[i]*.3+d[i+1]*.59+d[i+2]*.11);n++;a+=u;b+=v;aa+=u*u;bb+=v*v;ab+=u*v}}const va=aa-a*a/n,vb=bb-b*b/n;if(vb>1){const v=(ab-a*b/n)/Math.sqrt(va*vb);if(v>bv)bv=v}}return bv};
     for(const hd of heads)if(hd.t==='h'||hd.t==='w')hd._hv=ring(hd,staves[hd.sti]||staves.reduce((b,q)=>Math.abs(hd.y*sc-(q.top+2*q.sp))<Math.abs(hd.y*sc-(b.top+2*b.sp))?q:b));
     for(let i=heads.length-1;i>=0;i--)if(heads[i]._hv!=null&&heads[i]._hv<HV_MIN)heads.splice(i,1)}
+  /* 五線から離れた高さの音符には必ず加線がある。加線のないもの（♩=69 などの速さの表示、飾り、文字）は除く */
+  for(let i=heads.length-1;i>=0;i--){const hd=heads[i],st=staves[hd.sti];if(!st||!(hd.ps<=-2||hd.ps>=10))continue;const j=hd.ps<0?(hd.ps%2?hd.ps+1:hd.ps):(hd.ps%2?hd.ps-1:hd.ps),yL=st.top+j*st.sp/2,cx=hd.x*sc,lim=isPh?205:175,rr=Math.max(2,Math.round(st.sp*.24));
+    const side=q=>{let on=0,n=0;for(let x=Math.round(cx+q*st.sp*.7);q>0?x<=cx+st.sp*.92:x>=cx-st.sp*.92;x+=q){n++;let m=255;for(let y=Math.round(yL)-rr;y<=yL+rr;y++){if(y<0||y>=h||x<0||x>=w)continue;const k=(y*w+x)*4;m=Math.min(m,d[k]*.3+d[k+1]*.59+d[k+2]*.11)}if(m<lim)on++}return n&&on>=n*.6};
+    const a=side(-1),b=side(1);if(window.__SV)hd._lg=(a?1:0)+(b?2:0);if(!a&&!b)heads.splice(i,1);}
   /* 旗の先などを玉と間違えたもの：別の音符の符尾・旗の範囲の中にあり、和音のように縦に並んでいないものは除く */
-  {const bad=new Set();for(const hd of heads)for(const o of heads){if(o===hd||!o.sd)continue;const B=o.box;if(hd.x>B.x&&hd.x<B.x+B.w&&hd.y>B.y&&hd.y<B.y+B.h&&Math.abs(hd.x-o.x)>o.sp*.25&&Math.hypot(hd.x-o.x,hd.y-o.y)>o.sp*.8&&(!hd.sd||hd._sx==null||Math.abs(hd._sx-o._sx)<=Math.max(3,sp*.15))){bad.add(hd);break}}
+  {const bad=new Set();for(const hd of heads)for(const o of heads){if(o===hd||!o.sd||hd.ns)continue;const B=o.box;if(hd.x>B.x&&hd.x<B.x+B.w&&hd.y>B.y&&hd.y<B.y+B.h&&Math.abs(hd.x-o.x)>o.sp*.25&&Math.hypot(hd.x-o.x,hd.y-o.y)>o.sp*.8&&(!hd.sd||hd._sx==null||Math.abs(hd._sx-o._sx)<=Math.max(3,sp*.15))){bad.add(hd);break}}
    for(let i=heads.length-1;i>=0;i--)if(bad.has(heads[i]))heads.splice(i,1)}
   /* 歌詞の文字を玉と間違えたもの（五線の外で、文字の上にある）を除く */
   if(!g.r&&heads.length){const rows=await textRows(page).catch(()=>[]);if(rows.length)for(let i=heads.length-1;i>=0;i--){const hd=heads[i],S=staves[hd.sti]||staves.reduce((b,q)=>Math.abs(hd.y*sc-(q.top+2*q.sp))<Math.abs(hd.y*sc-(b.top+2*b.sp))?q:b),Y=hd.y*sc;if(Y>S.top-S.sp*.6&&Y<S.top+4.6*S.sp)continue;
@@ -2952,7 +2973,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
 /* 印刷された音符 → 編集できる音符に変換 */
 /* 印刷された音符 → 白で消す枠＋編集できる音符（副作用なし） */
 function headItems(hd){const g=SV.g;const B=unrotRect(g.r,g.W,g.H,hd.box),wh={k:'wh',x:+B.x.toFixed(1),y:+B.y.toFixed(1),w:+B.w.toFixed(1),h:+B.h.toFixed(1)};attachStaff(wh,hd.box,hd.ly);
-  const p=unrotPt(g.r,g.W,g.H,hd.x,hd.y),nt={k:'nt',...(hd.ok!=null?{ok:hd.ok}:{}),t:hd.t,x:+p[0].toFixed(1),y:+p[1].toFixed(1),sp:+hd.sp.toFixed(2),ps:hd.ps,c:'#14161B',pr:1,ops:hd.ps,cl:hd.clef||'treble'};if(hd.acc)nt.acc0=hd.acc;if(hd.sti!=null){nt.sti=hd.sti;if(hd.sy!=null)nt.sy=hd.sy;const bl=((SV.bars||{})[`${SV.o}|${g.r}`]||[])[hd.sti]||[];nt.mi=bl.filter(x=>x<hd.x).length}if(hd.d)nt.d=true;if(hd.sd)nt.sd=hd.sd;if(hd.bm){const q=unrotPt(g.r,g.W,g.H,hd.bm.x,hd.bm.y);nt.bm=[+q[0].toFixed(1),+q[1].toFixed(1)]}
+  const p=unrotPt(g.r,g.W,g.H,hd.x,hd.y),nt={k:'nt',...(hd.ok!=null?{ok:hd.ok}:{}),t:hd.t,x:+p[0].toFixed(1),y:+p[1].toFixed(1),sp:+hd.sp.toFixed(2),ps:hd.ps,c:'#14161B',pr:1,ops:hd.ps,cl:hd.clef||'treble'};if(hd.acc)nt.acc0=hd.acc;if(hd.sti!=null){nt.sti=hd.sti;if(hd.sy!=null)nt.sy=hd.sy;const bl=((SV.bars||{})[`${SV.o}|${g.r}`]||[])[hd.sti]||[];nt.mi=bl.filter(x=>x<hd.x).length}if(hd.d)nt.d=true;if(hd.sd)nt.sd=hd.sd;if(hd.ns)nt.ns=1;if(hd.bm){const q=unrotPt(g.r,g.W,g.H,hd.bm.x,hd.bm.y);nt.bm=[+q[0].toFixed(1),+q[1].toFixed(1)]}
   return[wh,nt]}
 function adoptHead(hd,quiet){const t=curT();if(!t||!SV.g)return null;const snap=snapEd();pushUndo(snap);const a=annOf(SV.o);const[wh,nt]=headItems(hd);
   a.push(wh,nt);SV.sel=a.length-1;hd.used=true;saveEdSoon();drawAnnLayer();renderTools();if(!quiet)toast('音符を動かせるようにしました。ドラッグで移動、下で種類を変更できます');return{i:SV.sel,it:nt,snap}}
@@ -3744,7 +3765,7 @@ document.addEventListener('click',e=>{
       pushUndo(snapEd());const arr=annOf(SV.o);
       if(act==='selType'){it.t=a.dataset.t;if(!['w','h','q','8','16','32'].includes(it.t)){delete it.d;delete it.sd}}
       else if(act==='selDot'){if(it.d)delete it.d;else it.d=true}
-      else if(act==='selStem'){it.sd=it.sd==='u'?'d':it.sd==='d'?undefined:'u';if(!it.sd)delete it.sd}
+      else if(act==='selStem'){delete it.ns;it.sd=it.sd==='u'?'d':it.sd==='d'?undefined:'u';if(!it.sd)delete it.sd}
       else if(act==='selColor'){const L=INK.nt,i=L.indexOf(it.c||L[0]);it.c=L[(i+1)%L.length]}
       else if(act==='selDel'){arr.splice(SV.sel,1);SV.sel=null;SV.popMore=false;setTimeout(()=>undoToast(it.k==='nt'?'音符を消しました':'消しました'))}
       else if(act==='selWhite'){arr.splice(SV.sel,1,{k:'wh',x:it.sx,y:it.sy,w:it.sw,h:it.sh,...(it.sl?{sl:it.sl,th:it.th,...(it.lc!=null?{lc:it.lc}:{})}:{})});SV.sel=null}
