@@ -2064,7 +2064,7 @@ async function importScoreFiles(files){files=[...files];if(!files.length)return;
   const target=S.pdfTarget;S.pdfTarget=null;S.pdfNew=false;let lastId=null,n=0;
   for(const j of jobs){let id=target;if(!id||n>0){id='sc_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.tracks.set(id,{id,scoreOnly:true,title:j.name||'楽譜',artist:'',addedAt:Date.now()})}
     const ok=await saveScorePdf(id,j.blob,j.name,j.photo);if(ok){lastId=id;n++}else if(S.tracks.get(id)&&S.tracks.get(id).scoreOnly&&!S.tracks.get(id).score)S.tracks.delete(id)}
-  if(n)progress(null);render();if(!n)return;toast(n>1?`楽譜を${n}件取り込みました`:'楽譜を取り込みました'+(other?'（動画は楽譜にできないため外しました）':''));openScore(lastId)}
+  if(n)progress(null);/* 自分の楽譜が入ったら、見本の曲は片づける（自分の音楽を取り込んだときと同じ） */if(n&&all().some(t=>t.sample))removeSamples(true);render();if(!n)return;toast(n>1?`楽譜を${n}件取り込みました`:'楽譜を取り込みました'+(other?'（動画は楽譜にできないため外しました）':''));openScore(lastId)}
 async function saveScorePdf(id,blob,name,photo){const t=S.tracks.get(id);if(!t)return false;progress('楽譜を読み込み中…');let pages=0,thumb=null;
   try{const buf=await blob.arrayBuffer();const doc=await openPdfDoc(buf.slice(0));pages=doc.numPages;try{thumb=await makeThumb(doc,{score:{pages}})}catch(_){}doc.destroy()}catch(e){progress(null);toast('このPDFは読み込めませんでした。別のPDFでお試しください');return false}
   await tx('blobs','readwrite',st=>st.put(new Blob([blob],{type:'application/pdf'}),'pdf:'+id));
@@ -2112,7 +2112,7 @@ async function renderPageCanvas(page,g,scale,C){const vp=page.getViewport({scale
   const cv=document.createElement('canvas');cv.width=Math.max(1,Math.floor(C.w*scale));cv.height=Math.max(1,Math.floor(C.h*scale));const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
   const task=page.render({canvasContext:ctx,viewport:vp});return{cv,task}}
 
-async function openScore(id){const t=S.tracks.get(id);if(!t)return;if(!t.score){pickScore(id);return}
+async function openScore(id){SV.nagged=false;const t=S.tracks.get(id);if(!t)return;if(!t.score){pickScore(id);return}
   try{if(!isSampleScore(t))localStorage.setItem('crate.lastScore',id)}catch(_){}closeMenu();document.body.classList.remove('np-full');const el=$('#scoreView');el.hidden=false;document.body.classList.add('score-open');SV.id=id;SV.noFile=false;
   if(SV.doc){try{SV.doc.destroy()}catch(_){}SV.doc=null}if(SV.task)try{SV.task.cancel()}catch(_){}SV.edit=false;SV.preEdit=null;SV.tp=false;SV.chords={};SV.heads={};SV.askedSave=false;SV.cropMode=false;SV.op=null;SV.sel=null;SV.staves={};SV.undo=[];SV.redo=[];SV.tpPre=null;SV.asIs=null;SV.thumbs.clear();
   el.innerHTML=scoreShell(t);bindScore();
@@ -2120,7 +2120,7 @@ async function openScore(id){const t=S.tracks.get(id);if(!t)return;if(!t.score){
   if(!blob){SV.noFile=true;$('#svStage').innerHTML=`<div class="sv-empty"><b>この端末に楽譜PDFがありません</b><span>古いバックアップから移した場合など、PDFが入っていないことがあります。もう一度取り込んでください。</span><button class="btn primary" data-act="scoreReplace" data-id="${id}">${IC.score}楽譜PDFを取り込む</button></div>`;return}
   let doc;try{progress('楽譜を表示中…');doc=await openPdfDoc(await blob.arrayBuffer());progress(null)}catch(e){progress(null);toast('楽譜を開けませんでした');return}
   if(SV.id!==id||$('#scoreView').hidden){try{doc.destroy()}catch(_){}return}if(SV.doc&&SV.doc!==doc){try{SV.doc.destroy()}catch(_){}}SV.doc=doc;if(S.sampleCoach){S.sampleCoach=false;/* サンプルを開いた直後は、移調パネルを開いて ♭♯ を押すよう案内（最初の「できた」体験まで1タップ） */setTimeout(()=>{if(SV.id!==id||$('#scoreView').hidden)return;setTpOpen(true);progress('♭ か ♯ でキーを選び、「決定」を押すと書き換わります');requestAnimationFrame(()=>requestAnimationFrame(()=>{const st=$('#svStage'),el=$('#prog');if(st&&el){el.style.bottom='auto';el.style.top=(st.getBoundingClientRect().top+8)+'px'}}));const tpEl=$('#svTp');if(tpEl){tpEl.classList.add('coach');setTimeout(()=>tpEl.classList.remove('coach'),9000)}clearTimeout(toastT);toastT=setTimeout(()=>progress(null),8000);track('sample_coach')},700)}else try{if(!localStorage.getItem('crate.scoreTips'))setTimeout(scoreTips,300)}catch(_){}if(t.score.pages!==SV.doc.numPages){t.score.pages=SV.doc.numPages;saveTrack(t)}scEd(t);await gotoPage(Math.min(t.score.page||1,scPages(t)),true);fabSync()}
-function closeScore(){const el=$('#scoreView');if(el.hidden)return;hotSave(false);{const g=$('#prog');if(g&&g.classList.contains('has-undo'))progress(null)}el.hidden=true;el.innerHTML='';document.body.classList.remove('score-open','score-editing');if(SV.task)try{SV.task.cancel()}catch(_){}if(SV.doc){const doc=SV.doc,t=S.tracks.get(SV.id);SV.doc=null;if(t&&t.score&&(SV.undo.length||!t.score.thumb)){makeThumb(doc,t).then(u=>{t.score.thumb=u;saveTrack(t);if(S.view==='scores')renderView()}).catch(()=>{}).finally(()=>doc.destroy())}else doc.destroy()}SV.id=null;SV.edit=false;SV.cropMode=false;SV.op=null;/* 「前回の楽譜」や「楽譜を撮る」の表示を今の状態に合わせる */if(S.view==='all'||S.view==='scores')try{renderView()}catch(_){}}
+function closeScore(){const el=$('#scoreView');if(el.hidden)return;hotSave(false);origBtn(false);{const g=$('#prog');if(g&&g.classList.contains('has-undo'))progress(null)}el.hidden=true;el.innerHTML='';document.body.classList.remove('score-open','score-editing');if(SV.task)try{SV.task.cancel()}catch(_){}if(SV.doc){const doc=SV.doc,t=S.tracks.get(SV.id);SV.doc=null;if(t&&t.score&&(SV.undo.length||!t.score.thumb)){makeThumb(doc,t).then(u=>{t.score.thumb=u;saveTrack(t);if(S.view==='scores')renderView()}).catch(()=>{}).finally(()=>doc.destroy())}else doc.destroy()}SV.id=null;SV.edit=false;SV.cropMode=false;SV.op=null;/* 「前回の楽譜」や「楽譜を撮る」の表示を今の状態に合わせる */if(S.view==='all'||S.view==='scores')try{renderView()}catch(_){}}
 function fmtTurn(t,n){const o=scEd(t).order[n-1],v=t.score.turns&&t.score.turns[o];return v!=null?fmt(v):(n===1?'0:00':'—')}
 function scoreShell(t){const sc=t.score;
   return`<div class="sv-bar">
@@ -2530,7 +2530,7 @@ function ksItemsFor(g,band){const L=(SV.kmap||{})[`${SV.o}|${g.r}`]||[],out=[];
       const wd=Math.max(sp*1.2,x1-xa+sp*.25),D={x:xa-sp*.1,y:km.top-sp*2.2,w:wd,h:sp*7},B=unrotRect(g.r,g.W,g.H,D);
       const ks={k:'ks',ok:en.sig,x:+B.x.toFixed(1),y:+B.y.toFixed(1),w:+B.w.toFixed(1),h:+B.h.toFixed(1),top:+km.top.toFixed(2),sp:+sp.toFixed(2),cl:km.clef||'treble'};if(en.line&&en.nx!=null)ks.rm=+Math.max(0,en.nx-D.x).toFixed(1);if(g.r)ks.dr=[g.r,g.W,g.H,+D.x.toFixed(1),+D.w.toFixed(1)];attachStaff(ks,D);out.push(ks)}}
   return out}
-async function transposeAllPrinted(t){if(tpBusy||!SV.doc)return false;tpBusy=true;const tp=tpOf(t),e=scEd(t),N=scPages(t),back=SV.page;let total=0,seen=0,stN=0,stE=0,t0=Date.now();
+async function transposeAllPrinted(t){if(tpBusy||!SV.doc)return false;tpBusy=true;const tp=tpOf(t),e=scEd(t),N=scPages(t),back=SV.page;let total=0,seen=0,stN=0,stE=0,zero=[],t0=Date.now();
   try{SV.asIs=null;{const pre=SV.tpPre||snapEd();SV.tpPre=null;pushUndo(pre)}e.prDone=e.prDone||[];
     const k0=tpKey(tp.key)||((SV.kmap||{})[`${SV.o}|${SV.g&&SV.g.r}`]?true:null);e.ksDone=e.ksDone||[];let ksN=0,expSig=null;
     for(let n=1;n<=N;n++){const o=e.order[n-1],needN=!e.prDone.includes(o),needK=k0&&!e.ksDone.includes(o);if(!needN&&!needK)continue;if(needN)seen++;progress(`全ページの音符を移調しています… ${n}/${N}`);await gotoPage(n);if(curT()!==t){progress(null);saveTrack(t);return false}
@@ -2542,15 +2542,15 @@ async function transposeAllPrinted(t){if(tpBusy||!SV.doc)return false;tpBusy=tru
       /* 白で消す枠は先（下）に、音符は後（上）に描く：隣の枠で音符が欠けないように */
       a.unshift(...whs);a.push(...nts);
       for(const it of nts){const steps=stepsForK(okKey(tp,it),tp.semi),r=(((e.rot[o]||0)%360)+360)%360,dy=-steps*it.sp/2,v=r===90?[dy,0]:r===180?[0,-dy]:r===270?[-dy,0]:[0,dy];it.x=+(it.x+v[0]).toFixed(1);it.y=+(it.y+v[1]).toFixed(1);if(it.ps!=null)it.ps-=steps}
-      if(needN)e.prDone.push(o);total+=nts.length}
+      if(needN){e.prDone.push(o);if(!hs.length)zero.push(n)}total+=nts.length}
     const smp=isSampleScore(t)?1:0;
     /* 1つも音符が見つからなかった：書き換わっていないのに「移調しました」と言わない。移調量も元に戻す */
     if(seen&&!total&&!Object.values(e.ann||{}).some(a=>(a||[]).some(x=>x.k==='nt'))){const pre=SV.undo.pop();progress(null);restoreEd(pre);if(tp.semi||tp.enh){tp.semi=0;tp.enh=false;tp.inst='';saveTrack(t);renderTp();renderTpBadge()}track('transpose_fail',{pages:seen,sample:smp});noNotesSheet();return false}
-    track('transpose_done',{semi:tp.semi||0,enh:tp.enh?1:0,notes:total,sample:smp,ms:Date.now()-t0});
+    t.score.tpAt=Date.now();/* この版から：移調した印。前の版で書き出し済みの人に理由を聞かないため */track('transpose_done',{semi:tp.semi||0,enh:tp.enh?1:0,notes:total,sample:smp,ms:Date.now()-t0});
     respell(t);SV.sel=null;saveTrack(t);saveEdSoon();await gotoPage(back);progress(null);const kq=origK(tp),nk=kq&&keyInfo(tk(kq,tp.semi));const sg=tp.semi?`${tp.semi>0?'+':'−'}${Math.abs(tp.semi)}`:'異名同音で';undoToast(total?`${total}音を${sg}移調${nk&&ksN?`・${nk.ja}（${nk.sigTxt}）`:''}`:`${sg}移調しました`);sendNudge();
     /* 五線はあるのに音符が1つも見つからない段が多い：傾き・ピンぼけなどで読めていない。調号が大きく増えたときは重なりやすい */
     const osg=kq?keyInfo(kq).sig:null,nsg=nk?nk.sig:null;
-    checkHint(stN>=3&&stE/stN>=.3?`${stN}段のうち${stE}段で音符を見つけられませんでした。その段は元のままです。まっすぐ撮り直すと読めることがあります`:osg!=null&&nsg!=null&&Math.abs(nsg)>=5&&Math.abs(nsg)-Math.abs(osg)>=3?`${nsg>0?'♯':'♭'}が${Math.abs(nsg)}つの調なので、行の始めが込み合います。半音ずらすと読みやすくなることがあります`:'');return true}
+    checkHint(zero.length?`${zero.slice(0,5).join('・')}ページ目は音符を見つけられず、元のままです。楽譜が横向き・逆さまなら、右上の「…」→「ページの並べ替え・回転・削除」で直してから、もう一度「移調」→「決定」を押してください`:stN>=3&&stE/stN>=.3?`${stN}段のうち${stE}段で音符を見つけられませんでした。その段は元のままです。まっすぐ撮り直すと読めることがあります`:osg!=null&&nsg!=null&&Math.abs(nsg)>=5&&Math.abs(nsg)-Math.abs(osg)>=3?`${nsg>0?'♯':'♭'}が${Math.abs(nsg)}つの調なので、行の始めが込み合います。半音ずらすと読みやすくなることがあります`:'');return true}
   catch(err){progress(null);toast('移調の途中で問題が起きました');return false}finally{tpBusy=false;fabSync()}}
 function noNotesSheet(){sheet(`<h2>音符を見つけられませんでした</h2><p style="margin:0;font-size:14px;line-height:1.7">楽譜は元のままです。写真のときは、次のように撮り直すと読み取れることがあります。</p><ul style="margin:0;padding-left:1.2em;font-size:14px;line-height:1.8"><li>明るい場所で、楽譜の真上から撮る</li><li>楽譜が画面いっぱいに入るように近づく</li><li>横向き・逆さまのときは、「向きを直す」で回転してから、もう一度移調する</li><li>手書きの楽譜は読み取れません</li></ul><div class="foot"><span></span><span class="actions"><button class="btn" data-act="svPages">向きを直す</button><button class="btn primary" data-act="shotGuideM">撮り方のコツを見る</button></span></div>`)}
 /* 送る前の見比べのお願い（書き換えのたびに画面の上に小さく出す） */
@@ -3240,7 +3240,9 @@ function renderTools(){const el=$('#svTools');if(!el||!SV.edit)return;const t=cu
    <div class="sv-trow sv-mid">${tools}</div>
    ${opts?`<div class="sv-trow sv-optrow">${opts}</div>`:''}
    <div class="sv-hintline">${IC.help}<span>${hint}</span></div>`}
-function svRotate(dir){const t=curT();if(!t)return;pushUndo(snapEd());const e=scEd(t),o=SV.o;e.rot[o]=((((e.rot[o]||0)+(dir||90))%360)+360)%360;if(!e.rot[o])delete e.rot[o];if(t.score.view)delete t.score.view[o];saveEdSoon();gotoPage(SV.page)}
+/* 向きを変えたページに書き換えた音符がなければ、もう一度読み取りの対象に戻す */
+function unDone(e,o){if((e.ann[o]||[]).some(x=>x.k==='nt'))return;e.ann[o]=(e.ann[o]||[]).filter(x=>x.k!=='ks');for(const k of['prDone','ksDone'])if(e[k])e[k]=e[k].filter(x=>x!==o)}
+function svRotate(dir){const t=curT();if(!t)return;pushUndo(snapEd());const e=scEd(t),o=SV.o;unDone(e,o);e.rot[o]=((((e.rot[o]||0)+(dir||90))%360)+360)%360;if(!e.rot[o])delete e.rot[o];if(t.score.view)delete t.score.view[o];saveEdSoon();gotoPage(SV.page)}
 /* トリミング */
 function cropEnter(){const t=curT();if(!t||!SV.g)return;SV.cropMode=true;SV.cropAll=false;const g=SV.g;SV.cropR={...g.C};setStageTool();
   const st=$('#svStage');let box=$('#svCrop');if(!box){box=document.createElement('div');box.className='sv-crop';box.id='svCrop';box.innerHTML=['nw','n','ne','e','se','s','sw','w'].map(h=>`<i data-h="${h}"></i>`).join('');st.appendChild(box);bindCrop(box)}
@@ -3396,14 +3398,14 @@ function reviewOnClose(){if(!isNative())return;if(SV.nagged){SV.nagged=false;ret
   setTimeout(()=>{if($('#layer .veil')||!$('#scoreView').hidden)return;track('review_return');askReview('close')},700)}
 /* 移調したのに書き出さずに閉じた人に、理由を1タップで聞く（30日に1回まで）。答えは種類だけを集計し、評価のお願いとは結びつけない */
 const EXIT_REASONS=[['view','アプリで見られれば十分'],['later','まだ途中・あとで続ける'],['misread','読み取りが間違っていた'],['howto','PDFの保存・送り方が分からない'],['look','仕上がりの見た目が気になる'],['other','その他']];
-function exitAskNeeded(t){if(!isNative()||!t||!t.score||isSampleScore(t)||!tpOn(tpOf(t))||SV.exported===t.id||t.score.exp)return false;
+function exitAskNeeded(t){if(!isNative()||!t||!t.score||isSampleScore(t)||!tpOn(tpOf(t))||SV.exported===t.id||t.score.exp||!t.score.tpAt||tpPending(t))return false;
   try{if(Date.now()-(+(localStorage.getItem('crate.exitAsk')||0))<30*864e5)return false;localStorage.setItem('crate.exitAsk',String(Date.now()))}catch(_){return false}return true}
 function exitAskSheet(id){track('exit_ask');sheet(`<h2>PDFにしなかった理由は？</h2><p style="margin:0 0 12px;color:var(--muted);font-size:13px">1つ選ぶだけです。今後の改善に使います。</p>
    <div style="display:grid;gap:8px;margin:0 0 12px">${EXIT_REASONS.map(r=>`<button class="btn" style="justify-content:flex-start;text-align:left" data-act="exitReason" data-k="${r[0]}" data-id="${esc(id)}">${r[1]}</button>`).join('')}</div>
    <div class="foot"><span></span><span class="actions"><button class="btn" data-act="close">答えない</button></span></div>`)}
 function exitReason(k){track('exit_reason',{reason:k});closeSheet();toast(k==='howto'?'楽譜を開いて、右下の「PDFで送る」か「…」の「PDFで保存・送る」からできます':k==='misread'?'ありがとうございます。楽譜のメニューの「読み取りの間違いを報告」から、くわしく送れます':'ありがとうございます。改善に役立てます')}
 function scoreCloseDone(){const t=curT(),ask=exitAskNeeded(t),id=t&&t.id,real=!!(t&&!isSampleScore(t));closeScore();if(ask)exitAskSheet(id);else if(real)reviewOnClose()}
-async function askReview(from){if(!isNative()||reviewResting())return;try{localStorage.setItem('crate.revRet',String(Date.now()))}catch(_){}track('review_asked',{from:from||''});const R=natPlugin('InAppReview');if(!R)return;await new Promise(r=>setTimeout(r,1500));try{await R.requestReview()}catch(e){console.warn('review',e)}}
+async function askReview(from){if(!isNative()||reviewResting())return;const R=natPlugin('InAppReview');if(!R)return;await new Promise(r=>setTimeout(r,1500));/* 待つ間に次の楽譜や画面を開いた人には出さない */if(from==='close'&&($('#layer .veil')||!$('#scoreView').hidden))return;try{localStorage.setItem('crate.revRet',String(Date.now()))}catch(_){}track('review_asked',{from:from||''});try{await R.requestReview()}catch(e){console.warn('review',e)}}
 
 /* ===== 紹介したくなる仕組み ===== */
 const REFER_MSGS=[
@@ -3468,8 +3470,9 @@ function proSec(){if(!isNative())return'';
   return`<div class="sec"><h5>広告なし版</h5><p class="muted" style="margin:0 0 10px">${Pro.on?'購入済みです。広告は表示されません。ありがとうございます。':`すべての機能は無料で使えます。広告なし版（買い切り${Pro.price?'・'+esc(Pro.price):''}）にすると、広告が表示されなくなり、PDFの「CRATEで移調」の表記も入らなくなります。`}</p><div class="actions" style="flex-wrap:wrap">${Pro.on?'':'<button class="btn primary" data-act="proBuy">広告なし版を購入</button>'}<button class="btn" data-act="proRestore">購入を復元</button></div><p class="muted" id="proMsg" style="margin:8px 0 0"></p></div>`}
 setTimeout(()=>{proInit().catch(e=>console.warn(e))},1500);
 async function nativeShareFile(blob,name,opt){opt=opt||{};const C=window.Capacitor||{},P=C.Plugins||{},reg=n=>P[n]||(C.registerPlugin?C.registerPlugin(n):null),FS=reg('Filesystem'),SH=reg('Share');if(!FS||!SH)throw new Error('native plugins missing');
+  /* 2度押しで同じファイルへの書き込みが混ざらないように、終わるまで次を受け付けない */if(nativeShareFile.busy)return false;nativeShareFile.busy=true;try{
   const path=`share/${name}`;/* 大きなファイル（楽譜入りバックアップなど）は3MBずつ書き込む。3の倍数で切るのでbase64がそのままつながる */const CH=3*1024*1024;await FS.writeFile({path,data:await blobB64(blob.slice(0,CH)),directory:'CACHE',recursive:true});for(let o=CH;o<blob.size;o+=CH)await FS.appendFile({path,data:await blobB64(blob.slice(o,o+CH)),directory:'CACHE'});const{uri}=await FS.getUri({path,directory:'CACHE'});
-  try{await SH.share({title:opt.title||name,text:opt.text,files:[uri],dialogTitle:opt.title||name})}catch(e){if(/cancel/i.test(String(e&&e.message||e)))return false;throw e}return true}
+  try{await SH.share({title:opt.title||name,text:opt.text,files:[uri],dialogTitle:opt.title||name})}catch(e){if(/cancel/i.test(String(e&&e.message||e)))return false;throw e}return true}finally{nativeShareFile.busy=false}}
 const isMobile=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function safeName(n){n=String(n||'').replace(/[\\/:*?"<>|\n\r]+/g,' ').trim()||'楽譜';return /\.pdf$/i.test(n)?n:n+'.pdf'}
 /* PDF保存：①名前と内容を決めて作成 → ②「保存する」で端末に保存（スマホは共有画面から「ファイルに保存」） */
@@ -3678,11 +3681,12 @@ const bkTracks=()=>[...S.tracks.values()].filter(t=>!t.sample&&!isSampleScore(t)
 function backupData(){return{app:'CRATE',version:1,exportedAt:new Date().toISOString(),tracks:bkTracks().map(local),playlists:S.playlists.filter(p=>!p.sample),cats:S.cats.filter(c=>!c.sample),artistImgs:S.artistImgs}}
 /* 楽譜PDFもいっしょに入れる（新しく取り込んだ順。端末のメモリに収まるよう合計80MBまで） */
 const BK_CAP=80*1048576;
-async function backupBlob(){const base=JSON.stringify(backupData()),ts=bkTracks().filter(t=>t.score).sort((a,b)=>(b.addedAt||0)-(a.addedAt||0)),parts=[base.slice(0,-1),',"pdfs":{'];let n=0,skip=0,sum=0;
-  for(const t of ts){const b=await tx('blobs','readonly',s=>s.get('pdf:'+t.id)).catch(()=>null);if(!b)continue;if(sum+b.size>BK_CAP){skip++;continue}sum+=b.size;parts.push((n?',':'')+JSON.stringify(t.id)+':"',await blobB64(b),'"');n++}
-  parts.push('}}');return{blob:new Blob(parts,{type:'application/json'}),n,skip}}
-const bkCount=r=>(r.n?`楽譜PDF ${r.n}曲分を含みます。`:'')+(r.skip?`容量が大きいため、古い楽譜${r.skip}曲分のPDFは入っていません。大切な楽譜は「PDFで保存」もしてください。`:'');
-async function exportBackup(){const msg=$('#bkMsg');if(msg)msg.textContent='バックアップを作っています…';let bk;try{bk=await backupBlob()}catch(e){console.warn('backup',e);if(msg)msg.textContent='書き出せませんでした。もう一度お試しください。';return}const data=bk.blob,d=new Date(),name=`crate-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+async function backupBlob(){const base=JSON.stringify(backupData()),ts=bkTracks().filter(t=>t.score).sort((a,b)=>(b.addedAt||0)-(a.addedAt||0)),parts=[base.slice(0,-1),',"pdfs":{'],names=[];let n=0,skip=0,sum=0;
+  for(const t of ts){const b=await tx('blobs','readonly',s=>s.get('pdf:'+t.id)).catch(()=>null);if(!b)continue;if(sum+b.size>BK_CAP){skip++;names.push(t.title||'楽譜');continue}sum+=b.size;parts.push((n?',':'')+JSON.stringify(t.id)+':"',await blobB64(b),'"');n++}
+  parts.push('}}');return{blob:new Blob(parts,{type:'application/json'}),n,skip,names}}
+const bkCount=r=>(r.n?`楽譜PDF ${r.n}曲分を含みます。`:'')+(r.skip?`容量が大きいため、楽譜${r.skip}曲分（${r.names.slice(0,3).join('、')}${r.names.length>3?' など':''}）のPDFは入っていません。大切な楽譜は「PDFで保存」もしてください。`:'');
+async function exportBackup(){if(exportBackup.busy)return;exportBackup.busy=true;const bt=$('#expBtn');if(bt)bt.disabled=true;try{await exportBackup1()}finally{exportBackup.busy=false;if(bt)bt.disabled=false}}
+async function exportBackup1(){const msg=$('#bkMsg');if(msg)msg.textContent='バックアップを作っています…';let bk;try{bk=await backupBlob()}catch(e){console.warn('backup',e);if(msg)msg.textContent='書き出せませんでした。もう一度お試しください。';return}const data=bk.blob,d=new Date(),name=`crate-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
   if(isNative()){try{const ok=await nativeShareFile(data,name,{title:'CRATEのバックアップ'});if(ok){try{localStorage.setItem('crate.lastBackup',String(Date.now()))}catch(_){}if(msg)msg.textContent=`共有画面で「"ファイル"に保存」を選ぶと、「${name}」が保存されます。iCloud Driveに保存すると機種変更のときも安心です。${bkCount(bk)}`}else if(msg)msg.textContent=''}catch(e){if(msg)msg.textContent='書き出せませんでした。もう一度お試しください。'}return}
   try{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
     try{localStorage.setItem('crate.lastBackup',String(Date.now()))}catch(_){}
@@ -3690,12 +3694,12 @@ async function exportBackup(){const msg=$('#bkMsg');if(msg)msg.textContent='バ�
 async function importBackup(file){let j;try{j=JSON.parse(await file.text())}catch(e){toast('バックアップファイルを読み込めませんでした。CRATEで書き出したファイルを選んでください。');return}
   if(!j||j.app!=='CRATE'||!Array.isArray(j.tracks)){toast('CRATEのバックアップファイルではありません。');return}
   /* 先に楽譜PDFを戻す。この端末に同じ曲の楽譜があれば、そちらを残す */
-  let np=0;const ids=new Set(j.tracks.map(x=>x&&x.id));if(j.pdfs&&typeof j.pdfs==='object')for(const[id,b64]of Object.entries(j.pdfs)){if(!ids.has(id)||typeof b64!=='string'||!b64.startsWith('JVBER'))continue;try{if(await tx('blobs','readonly',s=>s.get('pdf:'+id)))continue;const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await tx('blobs','readwrite',s=>s.put(new Blob([u],{type:'application/pdf'}),'pdf:'+id));np++}catch(e){console.warn('restore pdf',e)}}
-  let n=0,ns=0;for(const bt of j.tracks){if(!bt||!bt.id)continue;if(!bt.scoreOnly)ns++;const cur=S.tracks.get(bt.id);const t=Object.assign({},cur||{},bt,{local:cur?cur.local:false,assetId:cur?.assetId||bt.assetId||null});if(cur&&cur.score&&!bt.score)t.score=cur.score;S.tracks.set(bt.id,t);saveTrack(t);n++}
-  const merge=(arr,inc)=>{const m=new Map(arr.map(x=>[x.id,x]));(inc||[]).forEach(x=>{if(x&&x.id)m.set(x.id,x)});return[...m.values()]};
+  let np=0,nb=0;const had=new Set(),ids=new Set(j.tracks.map(x=>x&&x.id));for(const id of ids)if(id&&await tx('blobs','readonly',s=>s.get('pdf:'+id)).catch(()=>null))had.add(id);if(j.pdfs&&typeof j.pdfs==='object')for(const[id,b64]of Object.entries(j.pdfs)){if(!ids.has(id)||had.has(id)||typeof b64!=='string')continue;try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);if(!bin.slice(0,1024).includes('%PDF')){nb++;continue}await tx('blobs','readwrite',s=>s.put(new Blob([u],{type:'application/pdf'}),'pdf:'+id));np++}catch(e){nb++;console.warn('restore pdf',e)}}
+  let n=0,ns=0,nk=0;for(const bt of j.tracks){if(!bt||!bt.id)continue;if(!bt.scoreOnly)ns++;const cur=S.tracks.get(bt.id);const t=Object.assign({},cur||{},bt,{local:cur?cur.local:false,assetId:cur?.assetId||bt.assetId||null});/* PDFと、移調・書き込みは必ず同じ側から取る（別の楽譜の音符が重ならないように） */if(cur&&cur.score&&(!bt.score||had.has(bt.id))){if(bt.score)nk++;t.score=cur.score}S.tracks.set(bt.id,t);saveTrack(t);n++}
+  const merge=(arr,inc)=>{const m=new Map(arr.map(x=>[x.id,x]));(Array.isArray(inc)?inc:[]).forEach(x=>{if(x&&x.id)m.set(x.id,x)});return[...m.values()]};
   S.playlists=merge(S.playlists.filter(p=>!p.sample),j.playlists);S.cats=merge(S.cats.filter(c=>!c.sample),j.cats);savePlaylists();
   if(j.artistImgs&&typeof j.artistImgs==='object'){Object.assign(S.artistImgs,j.artistImgs);saveArtistImgs()}
-  if(n)removeSamples(true);closeSheet();render();toast(`${n}曲分の内容${np?`と、楽譜${np}曲分`:''}を読み込みました。${ns?'音楽ファイルは、同じものを取り込むと再生できます。':''}`)}
+  if(n)removeSamples(true);closeSheet();render();toast(`${n}曲分の内容${np?`と、楽譜${np}曲分`:''}を読み込みました。${nk?`この端末に元からある楽譜${nk}曲は、今の内容を残しました。`:''}${nb?`楽譜${nb}曲分は壊れていて戻せませんでした。`:''}${ns?'音楽ファイルは、同じものを取り込むと再生できます。':''}`)}
 async function wipeAll(){closeSheet();audio.pause();audio.removeAttribute('src');S.queue=[];S.qi=-1;
   const ids=all().filter(t=>!t.sample);for(const t of [...S.tracks.values()])if(t.scoreOnly)S.tracks.delete(t.id);
   await tx('blobs','readwrite',s=>s.clear());await tx('tracks','readwrite',s=>s.clear());await tx('kv','readwrite',s=>s.clear());
@@ -3812,8 +3816,8 @@ document.addEventListener('click',e=>{
     if(act==='svPages'){pagesSheet();return}
     if(act==='pgGo'){closeSheet();gotoPage(+a.dataset.i);return}
     if(act==='pgMove'){const i=+a.dataset.i,d=+a.dataset.d;pgChange(e=>{const j=i+d;if(j<0||j>=e.order.length)return;[e.order[i],e.order[j]]=[e.order[j],e.order[i]]});return}
-    if(act==='pgRot'){const o=+a.dataset.o;pgChange(e=>{e.rot[o]=((e.rot[o]||0)+90)%360;if(!e.rot[o])delete e.rot[o];const t=curT();if(t.score.view)delete t.score.view[o]});return}
-    if(act==='pgRotAll'){pgChange(e=>{const t=curT();for(const o of e.order){e.rot[o]=((e.rot[o]||0)+90)%360;if(!e.rot[o])delete e.rot[o];if(t.score.view)delete t.score.view[o]}});return}
+    if(act==='pgRot'){const o=+a.dataset.o;pgChange(e=>{unDone(e,o);e.rot[o]=((e.rot[o]||0)+90)%360;if(!e.rot[o])delete e.rot[o];const t=curT();if(t.score.view)delete t.score.view[o]});return}
+    if(act==='pgRotAll'){pgChange(e=>{const t=curT();for(const o of e.order){unDone(e,o);e.rot[o]=((e.rot[o]||0)+90)%360;if(!e.rot[o])delete e.rot[o];if(t.score.view)delete t.score.view[o]}});return}
     if(act==='pgDel'){const i=+a.dataset.i;pgChange(e=>{if(e.order.length>1)e.order.splice(i,1)});toast('ページを外しました（「外したページ」から戻せます）');return}
     if(act==='pgBack'){const o=+a.dataset.o;pgChange(e=>{let i=e.order.findIndex(x=>x>o);if(i<0)i=e.order.length;e.order.splice(i,0,o)});return}
     if(act==='pgReset'){pgChange(e=>{e.order=Array.from({length:SV.doc.numPages},(_,i)=>i+1)});return}
