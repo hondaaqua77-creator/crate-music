@@ -2774,6 +2774,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     for(let x=Math.floor(c.cx-hw-sp*.3);x<=Math.ceil(c.cx-hw+stemw+2);x++){if(x<0||x>=w)continue;const n=vrun(x,Math.round(c.cy+hh)-1,1);if(n>sp*1.8&&(!best||n>best.n))best={d:'d',n,x}}
     /* 積み重なった全音符：隣の玉のふちを符尾と間違えない。本当の符尾なら、玉のかたまりの外まで伸びている */
     if(best&&fill<.5&&c0.src&&wd>=sp*1.3){const q=c0.src,out=best.d==='u'?q.y0-(c.cy-hh+1-best.n):(c.cy+hh-1+best.n)-q.y1;if(out<sp*.8)best=null}
+    if(c0.sec&&c0.sec.whole)best=null;
     /* 2度の和音：符尾の向きから、符尾の反対側に置かれた玉かどうかが決まる。反対側の玉は符尾を描かない */
     let disp=false;if(c0.sec&&c0.sec.dir){const Z=c0.sec,nrm=(Z.side==='L')===(Z.dir==='u'),n=Z.dir==='u'?vrun(Z.x,Math.round(c.cy-hh)+1,-1):vrun(Z.x,Math.round(c.cy+hh)-1,1);best={d:Z.dir,n:Math.max(n,sp*1.9),x:Z.x};disp=!nrm}
     {const ps0=Math.round((c.cy-st.top)/(st.sp/2));if(!loose&&!best&&(ps0<-3||ps0>11))return null}
@@ -2836,7 +2837,7 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
     let U={n:0},D={n:0};for(let x=m-Math.round(sp*.25);x<=m+Math.round(sp*.25);x++){let a=vrun(x,c.y0+2,-1);if(a>U.n)U={n:a,x};a=vrun(x,c.y1-2,1);if(a>D.n)D={n:a,x}}
     const head=(x,y)=>{let n=0,q=0;for(let yy=-Math.round(sp*.45);yy<=sp*.45;yy++)for(let xx=-Math.round(sp*1.1);xx<=sp*1.1;xx++){const Y=Math.round(y)+yy,X=x+xx;if(Y<0||Y>=h||X<0||X>=w)continue;q++;n+=ho[Y*w+X]}return n>q*.22};
     const uo=U.n>sp*1.8,dO=D.n>sp*1.8;if(whole&&(uo||dO))return null;const uh=uo&&head(U.x,c.y0-U.n+sp*.45),dh=dO&&head(D.x,c.y1+D.n-sp*.45);let dir=null,x=m;if(uo&&dO)dir=uh&&!dh?'d':dh&&!uh?'u':U.n>=D.n?'u':'d';else if(uo)dir='u';else if(dO)dir='d';x=dir==='u'?U.x:dir==='d'?D.x:m;
-    const out=[];for(const[side,q]of[['L',L],['R',R]])for(const z of column(c,side,m,whole?wd/sp/2:1.18)){z.cut=1;z.sec={side,dir,x};out.push(z)}
+    const out=[];for(const[side,q]of[['L',L],['R',R]])for(const z of column(c,side,m,whole?wd/sp/2:1.18)){z.cut=1;z.sec={side,dir,x,whole};out.push(z)}
     /* 音符のすぐ左の ♯♭♮ を、和音の片割れと間違えない */for(const z of out)if(z.sec.side==='R'){const st=staves.reduce((b,q)=>Math.abs(z.cy-(q.top+2*q.sp))<Math.abs(z.cy-(b.top+2*b.sp))?q:b),q=accTpl({x0:z.cx-sp*.6,cy:z.cy},st);if(q&&q.v>=.74)return null}
     return out};
   for(const c0 of comps){const S=splitSec(c0);if(S){const H=S.map(c=>[c.sec.side,analyze(c,false)]).filter(q=>q[1]);if(H.some(a=>a[0]==='L'&&H.some(b=>b[0]==='R'&&Math.abs(a[1].ps-b[1].ps)===1))){for(const q of H)heads.push(q[1]);continue}}
@@ -3290,14 +3291,16 @@ async function buildEditedPdf(t,opt){opt=opt||{};const L=await loadPdfLib();cons
   for(let i=0;i<IX.length;i++){const o=e.order[IX[i]],pg=pages[i];out.addPage(pg);const jp=await SV.doc.getPage(o),vpI=jp.getViewport({scale:1}),r=(((e.rot[o]||0)%360)+360)%360,T=((jp.rotate||0)+r)%360;
     pg.setRotation(L.degrees(T));const n=e.crop[o];
     if(n){const W=vpI.width,H=vpI.height,a=vpI.convertToPdfPoint(n.x*W,n.y*H),b=vpI.convertToPdfPoint((n.x+n.w)*W,(n.y+n.h)*H);pg.setCropBox(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))}
+    if(opt.credit&&i===IX.length-1&&T===0){try{const cp=await creditPng(),im=await out.embedPng(cp.buf),cb=pg.getCropBox(),ch=Math.max(20,Math.min(28,cb.height*.032)),cw=ch*cp.w/cp.h;
+      pg.drawImage(im,{x:cb.x+(cb.width-cw)/2,y:cb.y+Math.max(4,ch*.18),width:cw,height:ch})}catch(err){console.warn('credit',err)}}
+    let items=opt.ann===false?null:e.ann[o];{const tp=tpOf(t);if(tpOn(tp)&&tp.chords){const ci=chordItems(t,await findChords(jp));if(ci.length)items=[...ci,...(items||[])]}}if(items&&items.length){for(const w of items){/* 白塗りと調号の白枠はベクターで描く（画像で描くと縁が灰色の線に見えるため） */if(w.k!=='wh'&&!(w.k==='ks'&&ksSig(w)!=null))continue;const a=vpI.convertToPdfPoint(w.x,w.y),b=vpI.convertToPdfPoint(w.x+w.w,w.y+w.h);pg.drawRectangle({x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),width:Math.abs(a[0]-b[0]),height:Math.abs(a[1]-b[1]),color:L.rgb(1,1,1)});for(const[x1,y1,x2,y2]of(w.sl||[])){const p=vpI.convertToPdfPoint(x1,y1),q=vpI.convertToPdfPoint(x2,y2);pg.drawLine({start:{x:p[0],y:p[1]},end:{x:q[0],y:q[1]},thickness:w.th||.8,color:w.lc!=null?L.rgb(w.lc/255,w.lc/255,w.lc/255):L.rgb(.1,.1,.1)})}}const img=await out.embedPng(await overlayPng(jp,items,T,{noWh:true}));const v=jp.view;pg.drawImage(img,{x:v[0],y:v[1],width:v[2]-v[0],height:v[3]-v[1]})}
+    /* 調の表記は最後に置く（音符を消した白い部分で文字が欠けないように） */
     if(i===0&&opt.keyLabel){const txt=tpLabel(t);if(txt){/* 見えている範囲（トリミング後）の右上の余白に、ページの向きに合わせて置く */const lp=await labelPng(txt),im=await out.embedPng(lp.buf),cb=pg.getCropBox(),X0=cb.x,Y0=cb.y,X1=cb.x+cb.width,Y1=cb.y+cb.height,dw=(T%180)?cb.height:cb.width,dh=(T%180)?cb.width:cb.height,
         lh=Math.max(9,Math.min(15,dh*.017)),lw=lh*lp.w/lp.h,mx=dw*.045,my=dh*.022;
       /* 表示上の右上の角から (mx,my) 内側。回転 T（時計回り）ぶんを戻して元のページの座標にする */
       let x,y,rot=T;if(T===0){x=X1-mx-lw;y=Y1-my-lh}else if(T===90){x=X0+my+lh;y=Y1-mx-lw}else if(T===180){x=X0+mx+lw;y=Y0+my+lh}else{x=X1-my-lh;y=Y0+mx+lw}
       pg.drawImage(im,{x,y,width:lw,height:lh,rotate:L.degrees(rot)})}}
-    if(opt.credit&&i===IX.length-1&&T===0){try{const cp=await creditPng(),im=await out.embedPng(cp.buf),cb=pg.getCropBox(),ch=Math.max(20,Math.min(28,cb.height*.032)),cw=ch*cp.w/cp.h;
-      pg.drawImage(im,{x:cb.x+(cb.width-cw)/2,y:cb.y+Math.max(4,ch*.18),width:cw,height:ch})}catch(err){console.warn('credit',err)}}
-    let items=opt.ann===false?null:e.ann[o];{const tp=tpOf(t);if(tpOn(tp)&&tp.chords){const ci=chordItems(t,await findChords(jp));if(ci.length)items=[...ci,...(items||[])]}}if(items&&items.length){for(const w of items){/* 白塗りと調号の白枠はベクターで描く（画像で描くと縁が灰色の線に見えるため） */if(w.k!=='wh'&&!(w.k==='ks'&&ksSig(w)!=null))continue;const a=vpI.convertToPdfPoint(w.x,w.y),b=vpI.convertToPdfPoint(w.x+w.w,w.y+w.h);pg.drawRectangle({x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),width:Math.abs(a[0]-b[0]),height:Math.abs(a[1]-b[1]),color:L.rgb(1,1,1)});for(const[x1,y1,x2,y2]of(w.sl||[])){const p=vpI.convertToPdfPoint(x1,y1),q=vpI.convertToPdfPoint(x2,y2);pg.drawLine({start:{x:p[0],y:p[1]},end:{x:q[0],y:q[1]},thickness:w.th||.8,color:w.lc!=null?L.rgb(w.lc/255,w.lc/255,w.lc/255):L.rgb(.1,.1,.1)})}}const img=await out.embedPng(await overlayPng(jp,items,T,{noWh:true}));const v=jp.view;pg.drawImage(img,{x:v[0],y:v[1],width:v[2]-v[0],height:v[3]-v[1]})}}
+  }
   return out.save()}
 /* iPhoneアプリ（Capacitor）として動いているか。保存・共有はアプリの共有画面を使う */
 const isNative=()=>!!(window.CRATE_NATIVE||(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()));
