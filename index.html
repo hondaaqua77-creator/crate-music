@@ -2118,7 +2118,7 @@ async function renderPageCanvas(page,g,scale,C){const vp=page.getViewport({scale
 
 async function openScore(id){SV.nagged=false;const t=S.tracks.get(id);if(!t)return;if(!t.score){pickScore(id);return}
   try{if(!isSampleScore(t))localStorage.setItem('crate.lastScore',id)}catch(_){}closeMenu();document.body.classList.remove('np-full');const el=$('#scoreView');el.hidden=false;document.body.classList.add('score-open');SV.id=id;SV.noFile=false;
-  if(SV.doc){try{SV.doc.destroy()}catch(_){}SV.doc=null}if(SV.task)try{SV.task.cancel()}catch(_){}SV.edit=false;SV.preEdit=null;SV.tp=false;SV.chords={};SV.heads={};SV.askedSave=false;SV.cropMode=false;SV.op=null;SV.sel=null;SV.staves={};SV.undo=[];SV.redo=[];SV.tpPre=null;SV.asIs=null;SV.thumbs.clear();
+  if(SV.doc){try{SV.doc.destroy()}catch(_){}SV.doc=null}if(SV.task)try{SV.task.cancel()}catch(_){}SV.edit=false;SV.preEdit=null;SV.tp=false;SV.chords={};SV.heads={};SV.askedSave=false;SV.cropMode=false;SV.op=null;SV.sel=null;SV.staves={};SV.ups={};SV.undo=[];SV.redo=[];SV.tpPre=null;SV.asIs=null;SV.thumbs.clear();
   el.innerHTML=scoreShell(t);bindScore();
   const blob=await tx('blobs','readonly',st=>st.get('pdf:'+id));
   if(!blob){SV.noFile=true;$('#svStage').innerHTML=`<div class="sv-empty"><b>この端末に楽譜PDFがありません</b><span>古いバックアップから移した場合など、PDFが入っていないことがあります。もう一度取り込んでください。</span><button class="btn primary" data-act="scoreReplace" data-id="${id}">${IC.score}楽譜PDFを取り込む</button></div>`;return}
@@ -2285,6 +2285,13 @@ function scanPhoto(cv){const w=cv.width,h=cv.height,im=cv.getContext('2d').getIm
     if(x1-x0>nx*.3||y1-y0>ny*.3)for(const m of L){const x=m%nx,y=(m-x)/nx;for(let a=-2;a<=2;a++)for(let c=-2;c<=2;c++){const X=x+c,Y=y+a;if(X>=0&&Y>=0&&X<nx&&Y<ny)wipe[Y*nx+X]=1}}}
   for(let y=0;y<h;y++){const r=((y/C)|0)*nx;for(let x=0;x<w;x++)if(wipe[r+((x/C)|0)]){const i=(y*w+x)*4;d[i]=d[i+1]=d[i+2]=255}}
   const o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').putImageData(im,0,0);return o}
+/* 上下逆さまのページか：音部記号は必ず段の左端にある。左端になく、右端に記号のかたまりがある段が大半なら逆さまとみなす（迷うときは「逆さまではない」） */
+function upsideDown(d,w,h,S,lt){const dk=(x,y)=>{const i=(y*w+x)*4;return d[i]*.3+d[i+1]*.59+d[i+2]*.11<lt};let L=0,R=0,n=0;const dbg=[];
+  for(const s of S){const X0=[],X1=[];for(let j=0;j<5;j++){const y=Math.round(s.top+j*s.sp),q=Math.round(s.sp*3),c=new Uint8Array(w);let k=0,a=-1,b=-1;for(let x=0;x<w;x++){c[x]=y>0&&y<h-1&&(dk(x,y)||dk(x,y-1)||dk(x,y+1))?1:0;k+=c[x];if(x>=q)k-=c[x-q];if(x>=q&&k>=q*.85){if(a<0)a=x-q;b=x}}if(a>=0){X0.push(a);X1.push(b)}}
+    if(X0.length<3)continue;const md=A=>A.sort((p,q)=>p-q)[A.length>>1],x0=md(X0),x1=md(X1);if(x1-x0<s.sp*12)continue;
+    const cov=(from,dir)=>{let m=0,t=0;for(let k=Math.round(s.sp*.7);k<=s.sp*2.7;k++){const x=from+dir*k;if(x<0||x>=w)continue;t++;let c=0;for(let y=Math.max(0,Math.round(s.top-s.sp*.9));y<=Math.min(h-1,s.top+s.sp*4.9);y++){let on=false;for(let j=0;j<5;j++)if(Math.abs(y-(s.top+j*s.sp))<=s.th*.5+s.sp*.13){on=true;break}if(!on&&dk(x,y))c++}if(c>=s.sp*.3)m++}return t?m/t:0};
+    const l=cov(x0,1),r=cov(x1,-1);n++;if(l>=.5)L++;if(r>=.5)R++;dbg.push([+l.toFixed(2),+r.toFixed(2)])}
+  SV._upd=dbg;return n>=2&&R>=n*.7&&L<=n*.4}
 async function detectStaves(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${SV.o}|${g.r}`;SV.staves=SV.staves||{};if(SV.staves[key])return SV.staves[key];
   const page=await SV.doc.getPage(SV.o),F=fullRect(g),sc=Math.min(8,2400/Math.max(F.w,F.h));const r=await renderPageCanvas(page,g,sc,F);try{await r.task.promise}catch(_){return[]}
   let cvS=flattenPhoto(r.cv);const photo=cvS!==r.cv||!!(curT()&&curT().score&&curT().score.photo);{const w0=cvS.width,h0=cvS.height,t=estSkew(cvS.getContext('2d').getImageData(0,0,w0,h0).data,w0,h0,photo);SV.skew=SV.skew||{};SV.skew[key]=t;if(t)cvS=shearCanvas(cvS,t)}
@@ -2310,6 +2317,7 @@ async function detectStaves(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${
     st.sort((a,b)=>a.top-b.top)}
   /* 写真：紙の反りやにじみで線が太く測られるので、あちこちで1本の縦の太さを測った中央値を使う */
   if(photo)for(const s of st){const R=[],S=s.sp*sc;for(let j=0;j<5;j++)for(let x=Math.round(w*.08);x<w*.92;x+=5){const y0=Math.round((s.top+j*s.sp)*sc);let bv=170,by=-1;for(let y=Math.max(0,y0-3);y<=Math.min(h-1,y0+3);y++){const i=(y*w+x)*4,v=d[i]*.3+d[i+1]*.59+d[i+2]*.11;if(v<bv){bv=v;by=y}}if(by<0)continue;let m=0;for(let y=by-Math.round(S*.4);y<=by+S*.4;y++){if(y<0||y>=h)continue;const i=(y*w+x)*4;m+=255-(d[i]*.3+d[i+1]*.59+d[i+2]*.11)}const q=m/235;if(q<S*.3)R.push(q)}if(R.length>20){R.sort((a,b)=>a-b);s.th=Math.max(.25,Math.min(s.th,R[R.length>>1]/sc));s.lum=30}}
+  try{SV.ups=SV.ups||{};SV.ups[key]=upsideDown(d,w,h,st.map(s=>({top:s.top*sc,sp:s.sp*sc,th:Math.max(1,s.th*sc)})),photo?200:170)}catch(_){}
   return SV.staves[key]=st}
 function snapToStaff(X,Y0,staves){const r=snapDesk(X,toDesk(X,Y0),staves);r.Y=fromDesk(X,r.Y);return r}
 function snapDesk(X,Y,staves){let best=null,bd=1e9;for(const s of staves){const bot=s.top+4*s.sp;if(Y<s.top-6*s.sp||Y>bot+6*s.sp)continue;const dd=Math.abs(Y-(s.top+2*s.sp));if(dd<bd){bd=dd;best=s}}
@@ -2534,7 +2542,21 @@ function ksItemsFor(g,band){const L=(SV.kmap||{})[`${SV.o}|${g.r}`]||[],out=[];
       const wd=Math.max(sp*1.2,x1-xa+sp*.25),D={x:xa-sp*.1,y:km.top-sp*2.2,w:wd,h:sp*7},B=unrotRect(g.r,g.W,g.H,D);
       const ks={k:'ks',ok:en.sig,x:+B.x.toFixed(1),y:+B.y.toFixed(1),w:+B.w.toFixed(1),h:+B.h.toFixed(1),top:+km.top.toFixed(2),sp:+sp.toFixed(2),cl:km.clef||'treble'};if(en.line&&en.nx!=null)ks.rm=+Math.max(0,en.nx-D.x).toFixed(1);if(g.r)ks.dr=[g.r,g.W,g.H,+D.x.toFixed(1),+D.w.toFixed(1)];attachStaff(ks,D);out.push(ks)}}
   return out}
-async function transposeAllPrinted(t){if(tpBusy||!SV.doc)return false;tpBusy=true;const tp=tpOf(t),e=scEd(t),N=scPages(t),back=SV.page;let total=0,seen=0,stN=0,stE=0,zero=[],t0=Date.now();
+/* 逆さまのページは、読めても音の高さがすべて違うので、書き換える前に知らせる。「このまま」を選んだページは二度と聞かない */
+function upsNow(t,o,r){return!!((SV.ups||{})[`${o}|${r||0}`]&&!(scEd(t).upOK||[]).includes(o))}
+async function upsPages(t){const e=scEd(t),N=scPages(t),back=SV.page,out=[];for(let n=1;n<=N;n++){const o=e.order[n-1];if((e.prDone||[]).includes(o)||(e.upOK||[]).includes(o))continue;const key=`${o}|${(((e.rot[o]||0)%360)+360)%360}`;
+    if((SV.ups||{})[key]===undefined){progress(`楽譜の向きを確かめています… ${n}/${N}`);if(SV.page!==n)await gotoPage(n);if(curT()!==t)return null;await detectStaves();if(curT()!==t)return null}if((SV.ups||{})[key])out.push(o)}
+  if(SV.page!==back)await gotoPage(back);progress(null);return out}
+let upsQ=null;
+function upsSheet(os,go){const t=curT();if(!t)return;const e=scEd(t),N=e.order.length,nm=os.map(o=>e.order.indexOf(o)+1).slice(0,5).join('・');upsQ={id:t.id,os,go:!!go};track('upside_ask',{pages:os.length});
+  sheet(`<h2>楽譜が逆さまのようです</h2><p style="margin:0;font-size:14px;line-height:1.7">${N>1?`${nm}${os.length>5?'…':''}ページ目が`:'この楽譜は'}上下逆さまに見えます。逆さまのままだと、音符を正しく読み取れません。</p><div class="foot"><button class="hlink" data-act="upsKeep">このまま使う</button><span class="actions"><button class="btn primary" data-act="upsFix">上下を直す</button></span></div>`)}
+async function upsAns(fix){const q=upsQ,t=curT();upsQ=null;closeSheet();if(!q||!t||t.id!==q.id||!SV.doc)return;const e=scEd(t);
+  if(fix){pushUndo(snapEd());for(const o of q.os){unDone(e,o);e.rot[o]=((e.rot[o]||0)+180)%360;if(!e.rot[o])delete e.rot[o];if(t.score.view)delete t.score.view[o]}const tp=tpOf(t);if(tp.keyAuto){tp.key='';delete tp.keyAuto;delete tp.osg}}
+  else e.upOK=[...new Set([...(e.upOK||[]),...q.os])];
+  saveTrack(t);saveEdSoon();if(fix){await gotoPage(SV.page);if(curT()!==t)return}
+  if(q.go){await transposeAllPrinted(t)}else setTpOpen(true)}
+async function transposeAllPrinted(t){if(tpBusy||!SV.doc)return false;tpBusy=true;let U=null;try{U=await upsPages(t)}catch(_){U=[]}if(!U||U.length){tpBusy=false;progress(null);if(U)upsSheet(U,true);return false}
+  const tp=tpOf(t),e=scEd(t),N=scPages(t),back=SV.page;let total=0,seen=0,stN=0,stE=0,zero=[],t0=Date.now();
   try{SV.asIs=null;{const pre=SV.tpPre||snapEd();SV.tpPre=null;pushUndo(pre)}e.prDone=e.prDone||[];
     const k0=tpKey(tp.key)||((SV.kmap||{})[`${SV.o}|${SV.g&&SV.g.r}`]?true:null);e.ksDone=e.ksDone||[];let ksN=0,expSig=null;
     for(let n=1;n<=N;n++){const o=e.order[n-1],needN=!e.prDone.includes(o),needK=k0&&!e.ksDone.includes(o);if(!needN&&!needK)continue;if(needN)seen++;progress(`全ページの音符を移調しています… ${n}/${N}`);await gotoPage(n);if(curT()!==t){progress(null);saveTrack(t);return false}
@@ -2568,7 +2590,7 @@ function renderTpBadge(){const t=curT(),old=$('#svTpBadge');if(old)old.remove();
   const k=tpKey(tp.key),nk=k&&tp.semi&&keyInfo(tk(k,tp.semi));n.hidden=!tp.semi;n.textContent=tp.semi?`${tp.semi>0?'+':'−'}${Math.abs(tp.semi)}`:'';b.classList.toggle('has-n',!!tp.semi);
   b.title=tp.semi?`移調 ${n.textContent}${nk?`（${nk.ja}）`:''}`:'楽譜を移調する';b.setAttribute('aria-label',b.title)}
 function setTpOpen(on){SV.tp=on;if(!on){rgPickStop();SV.tpScope='all'}if(on&&SV.edit)setEdit(false);const el=$('#svTp');if(!el)return;el.hidden=!on;const b=$('#svTpBtn');if(b){b.classList.toggle('primary',on);b.setAttribute('aria-pressed',on)}
-  if(on){const t=curT();syncTpFromSong(t);renderTp();loadChords(SV.o).then(()=>{renderTp();drawAnnLayer()});/* 元のキーが未設定なら、楽譜の調号から読み取って入れる */if(t&&!tpOf(t).key){const o0=SV.o,done=(SV.heads||{})[`${SV.o}|${SV.g&&SV.g.r}`];if(!done){SV.tpRead=true;renderTp();progress('音符と調を読み取っています…')}(done?Promise.resolve():new Promise(q=>requestAnimationFrame(()=>setTimeout(q,30)))).then(()=>detectHeads()).finally(()=>{if(SV.tpRead){SV.tpRead=false;const g=$('#prog');if(g&&g.textContent==='音符と調を読み取っています…')progress(null);if(SV.tp)renderTp()}}).then(()=>{const tp=tpOf(t),km=(SV.kmap||{})[`${SV.o}|${SV.g&&SV.g.r}`];if(tp.key||!km||!km.length||curT()!==t)return;tp.key=KEY_MAJ_EN[md12(km[0].ents[0].sig*7)];tp.osg=km[0].ents[0].sig;tp.keyAuto=1;saveTrack(t);if(SV.tp)renderTp()})}}renderTurnBar();requestAnimationFrame(onScoreResize)}
+  if(on){const t=curT();syncTpFromSong(t);renderTp();loadChords(SV.o).then(()=>{renderTp();drawAnnLayer()});/* 元のキーが未設定なら、楽譜の調号から読み取って入れる */if(t&&!tpOf(t).key){const o0=SV.o,done=(SV.heads||{})[`${SV.o}|${SV.g&&SV.g.r}`];if(!done){SV.tpRead=true;renderTp();progress('音符と調を読み取っています…')}(done?Promise.resolve():new Promise(q=>requestAnimationFrame(()=>setTimeout(q,30)))).then(()=>detectHeads()).finally(()=>{if(SV.tpRead){SV.tpRead=false;const g=$('#prog');if(g&&g.textContent==='音符と調を読み取っています…')progress(null);if(SV.tp)renderTp()}}).then(()=>{if(curT()===t&&SV.tp&&upsNow(t,SV.o,SV.g&&SV.g.r)){upsSheet([SV.o]);return}const tp=tpOf(t),km=(SV.kmap||{})[`${SV.o}|${SV.g&&SV.g.r}`];if(tp.key||!km||!km.length||curT()!==t)return;tp.key=KEY_MAJ_EN[md12(km[0].ents[0].sig*7)];tp.osg=km[0].ents[0].sig;tp.keyAuto=1;saveTrack(t);if(SV.tp)renderTp()})}}renderTurnBar();requestAnimationFrame(onScoreResize)}
 /* 区画を選んでいるとき：その区画の元のキー → 新しいキー（♭♯を押すたびに変わる）。調号を書き換えるかどうかも示す */
 function rgKeyRow(tp,rc){const bk=rgBaseKey(tp,rc);if(!bk)return`<div class="tp-row2"><div class="tp-new"><span class="tp-warn">「楽譜全体」で元のキーを選ぶと、区画の調性も表示されます</span></div></div>`;
   const o=keyInfo(bk),n=keyInfo({i:md12(bk.i+(rc.sm||0)),m:bk.m}),ks=SV.g?rgKs(SV.g,rc).length:0;
@@ -2871,10 +2893,14 @@ async function detectHeads(){const g=SV.g;if(!g||!SV.doc)return[];const key=`${S
       if(T.length<sp*2.1)return false;T.sort((p,q)=>p-q);const lo=T[Math.floor(T.length*.12)],hi=T[Math.floor(T.length*.88)];return hi<=Math.max(lo*1.4,lo+2)};
    for(let i=heads.length-1;i>=0;i--)if(isBeam(heads[i]))heads.splice(i,1)}
   /* 臨時記号の読み足し：上の方法で見つからなかった玉について、形の照合で探す。種類がはっきり違うときは照合を優先 */
-  for(const hd of heads){const st=staves[hd.sti];if(!st||hd._no)continue;const c={x0:hd.x*sc-st.sp*.64,cy:hd.y*sc},q=accTpl(c,st);hd._av=c._av;if(!q||(hd.acc&&!(q.v>=.7&&q.kind!==hd.acc)))continue;
+  for(const hd of heads){const st=staves[hd.sti];if(!st||hd._no)continue;const c={x0:hd.x*sc-st.sp*.64,cy:hd.y*sc},q=accTpl(c,st);hd._av=c._av;if(!q)continue;
     /* はっきり記号の形なら、記号の上に誤って付いた玉の方を除く */if(q.v>=.75)for(const o of heads)if(o!==hd&&Math.abs(o.x*sc-(q.x0+q.x1)/2)<st.sp*.45&&Math.abs(o.y-hd.y)<hd.sp*1.3&&!o._no)o._no=1;
+    if(hd.acc&&!(q.v>=.7&&q.kind!==hd.acc))continue;
     /* その場所に別の玉があれば、記号ではない */if(heads.some(o=>o!==hd&&!o._no&&Math.abs(o.y-hd.y)<hd.sp*1.3&&Math.abs(o.x*sc-(q.x0+q.x1)/2)<st.sp*.8))continue;
     hd.acc=q.kind;hd._accb=q;const b=hd.box,x0=Math.min(b.x,(q.x0-1)/sc),y0=Math.min(b.y,(q.y0-1)/sc),x1=b.x+b.w,y1=Math.max(b.y+b.h,(q.y1+1)/sc);hd.box={x:x0,y:y0,w:x1-x0,h:y1-y0}}
+  /* 拍子記号の数字（4/4 など）を、縦に並んだ2つの全音符と読み違えたもの：段の始めの線2と線4の上にあり、数字は玉より縦に長いので、玉の上下のすき間にもインクがある */
+  {const tall=o=>{const cx=Math.round(o.x*sc),cy=o.y*sc,q=o.sp*sc,row=k=>{const y=Math.round(cy+k*q);if(y<0||y>=h)return false;for(let x=Math.max(0,Math.round(cx-q*.85));x<=Math.min(w-1,cx+q*.85);x++)if(clean[y*w+x])return true;return false};return row(-.72)&&row(.72)};
+   for(const a of heads)if(a.t==='w'&&a.ps===2&&!a._no){const S=staves[a.sti];if(!S||!S.sigEnd||a.x*sc-S.sigEnd>S.sp*3.5)continue;const b=heads.find(o=>o.t==='w'&&o.ps===6&&o.sti===a.sti&&Math.abs(o.x-a.x)<a.sp*.6);if(b&&tall(a)&&tall(b))a._no=b._no=1}}
   for(let i=heads.length-1;i>=0;i--)if(heads[i]._no)heads.splice(i,1);
   /* 和音で、1つの記号が2つの玉に付いてしまったとき：形がいちばん合う玉だけに残す */
   {const L=heads.filter(o=>o.acc&&o._accb),mid=o=>(o._accb.x0+o._accb.x1)/2,sco=o=>(o._av&&o._av[o.acc])||0;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(!a.acc||!b.acc||a.acc!==b.acc||a.sti!==b.sti||Math.abs(a.x-b.x)>a.sp*1.5||Math.abs(mid(a)-mid(b))>a.sp*sc*.45||Math.abs(a.y-b.y)>a.sp*1.7)continue;
@@ -3817,6 +3843,7 @@ document.addEventListener('click',e=>{
     if(act==='svRotate'){svRotate(90);return}
     if(act==='svCrop'){cropEnter();return}if(act==='cropCancel'){cropExit();return}if(act==='cropApply'){cropApply();return}if(act==='cropAuto'){cropAuto();return}
     if(act==='cropFull'){if(SV.g){SV.cropR={...fullRect(SV.g)};placeCrop()}return}
+    if(act==='upsFix'||act==='upsKeep'){upsAns(act==='upsFix');return}
     if(act==='svPages'){pagesSheet();return}
     if(act==='pgGo'){closeSheet();gotoPage(+a.dataset.i);return}
     if(act==='pgMove'){const i=+a.dataset.i,d=+a.dataset.d;pgChange(e=>{const j=i+d;if(j<0||j>=e.order.length)return;[e.order[i],e.order[j]]=[e.order[j],e.order[i]]});return}
